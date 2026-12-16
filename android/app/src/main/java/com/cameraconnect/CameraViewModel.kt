@@ -379,32 +379,53 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         override fun close() = o.close()
     }
 
+    private fun handleEvents(events: List<Eos.Event>) {
+        for (e in events) when (e) {
+            is Eos.Event.Prop -> {
+                val old = eosProps[e.code]
+                if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
+                else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value))  // traces a body-side change to its property
+                eosProps[e.code] = e.value
+            }
+            is Eos.Event.Avail -> eosAvail[e.code] = e.values
+            is Eos.Event.Added -> refreshAfterShot()
+            is Eos.Event.Other -> { val n = otherSeen.merge(e.type to e.hex, 1, Int::plus) ?: 1; if (n <= 2) log("event 0x%X %s".format(e.type, e.hex)) }
+        }
+    }
+
     fun openRemote() {
         val c = conn ?: return
         remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
+            var restarts = 0
             try {
-                lock.withLock { eos = CanonRemote(c, deviceOps).also { it.enter() } }
-                remoteStatus = ctx.t(R.string.remote_waiting)
                 while (isActive) {
-                    val events = lock.withLock { eos!!.poll() }
-                    for (e in events) when (e) {
-                        is Eos.Event.Prop -> {
-                            val old = eosProps[e.code]
-                            if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
-                            else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value))  // lets a body-side change be traced to its property
-                            eosProps[e.code] = e.value
+                    try {
+                        lock.withLock { eos = CanonRemote(c, deviceOps).also { it.enter() } }
+                        if (restarts == 0) remoteStatus = ctx.t(R.string.remote_waiting)
+                        var fails = 0
+                        while (isActive) {
+                            try {
+                                handleEvents(lock.withLock { eos!!.poll() })
+                                fails = 0
+                            } catch (e: CancellationException) { throw e }
+                            catch (e: Exception) {          // one bad poll (camera busy, USB hiccup) must not end the session
+                                log("poll error #${++fails}: ${e.message}")
+                                if (fails >= 4) throw e
+                                delay(700); continue
+                            }
+                            if (eosProps.isNotEmpty() && remoteStatus == ctx.t(R.string.remote_waiting)) remoteStatus = ""
+                            delay(400)
                         }
-                        is Eos.Event.Avail -> eosAvail[e.code] = e.values
-                        is Eos.Event.Added -> refreshAfterShot()
-                        is Eos.Event.Other -> { val n = otherSeen.merge(e.type to e.hex, 1, Int::plus) ?: 1; if (n <= 2) log("event 0x%X %s".format(e.type, e.hex)) }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        if (++restarts > 3) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: ""); break }
+                        log("remote session restarting ($restarts): ${e.message}")
+                        lock.withLock { runCatching { eos?.exit() } }
+                        delay(1000)
                     }
-                    if (eosProps.isNotEmpty() && remoteStatus == ctx.t(R.string.remote_waiting)) remoteStatus = ""
-                    delay(400)
                 }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
-            finally { withContext(NonCancellable) { lock.withLock { runCatching { eos?.exit() }; eos = null } } }
+            } finally { withContext(NonCancellable) { lock.withLock { runCatching { eos?.exit() }; eos = null } } }
         }
     }
 
@@ -415,7 +436,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             lastSet = code to value
             remoteStatus = ""
             try {
-                lock.withLock { eos?.set(code, value) }
+                val r = eos
+                if (r == null) { log("SET 0x%X skipped: remote session not active".format(code)); remoteStatus = ctx.t(R.string.remote_error, "session ended"); return@launch }
+                lock.withLock { r.set(code, value) }
                 log("SET 0x%X <- 0x%X : OK".format(code, value))
                 if (!awaitValue(code, value)) {
                     log("no change seen; asking camera to re-report 0x%X".format(code))
