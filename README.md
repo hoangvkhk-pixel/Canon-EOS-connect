@@ -30,3 +30,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.7** — `dist/CameraConnect-3.7-debug.apk`: báo rõ trên màn hình khi máy từ chối một giá trị (ví dụ AI Servo).
 - **3.8** — `dist/CameraConnect-3.8-debug.apk`: phiên điều khiển từ xa không còn tự chết khi một lần đọc sự kiện lỗi (thử lại, tự vào lại phiên, ghi lỗi vào nhật ký); báo lỗi rõ nếu phiên đã kết thúc.
 - **3.9** — `dist/CameraConnect-3.9-debug.apk`: sửa lỗi zoom ảnh bị đen khi nhấc ngón tay.
+- **3.10** — `dist/CameraConnect-3.10-debug.apk`: sửa nhấn đúp để về vừa khung khi đang zoom (gộp xử lý chạm/bóp/kéo); thêm mục "Vùng AF (thử nghiệm)" cho EOS-1D X.

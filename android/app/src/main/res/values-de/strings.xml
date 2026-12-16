@@ -92,4 +92,5 @@
     <string name="remote_metering">Messmethode</string>
     <string name="remote_burst">Serienbild-Dauer: %1$s s</string>
     <string name="remote_rejected">Die Kamera hat „%1$s“ nicht akzeptiert. Möglicherweise ist es durch einen Schalter oder eine Einstellung an der Kamera gesperrt.</string>
+    <string name="remote_afarea">AF-Messfeldwahl (experimentell)</string>
 </resources>

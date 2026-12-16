@@ -92,4 +92,5 @@
     <string name="remote_metering">Режим замера</string>
     <string name="remote_burst">Длительность серии: %1$s с</string>
     <string name="remote_rejected">Камера не приняла «%1$s». Возможно, это заблокировано переключателем или настройкой на камере.</string>
+    <string name="remote_afarea">Область АФ (экспериментально)</string>
 </resources>

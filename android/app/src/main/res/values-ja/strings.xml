@@ -92,4 +92,5 @@
     <string name="remote_metering">測光モード</string>
     <string name="remote_burst">連写時間：%1$s秒</string>
     <string name="remote_rejected">カメラが「%1$s」を受け付けませんでした。カメラ側のスイッチや設定でロックされている可能性があります。</string>
+    <string name="remote_afarea">AFエリア（試験的）</string>
 </resources>

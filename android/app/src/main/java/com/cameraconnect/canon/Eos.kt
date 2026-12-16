@@ -28,6 +28,7 @@ object Eos {
     const val P_COLORTEMP = 0xD10A          // Kelvin, used when WB = "Color temp." (9)
     const val P_DRIVE = 0xD106              // single / continuous / self-timer
     const val P_METERING = 0xD107
+    const val P_AFAREA = 0xD138              // EXPERIMENTAL: seen to change with the AF area on a 1D X; meaning of each value unverified
     const val P_AF = 0xD108                 // One Shot / AI Servo / AI Focus
     const val P_STYLE = 0xD110              // Picture Style selection. (0xD150..0xD158 are the per-style parameter blocks, not the choice.)
     val CONTINUOUS = setOf(1, 4, 5, 7)
@@ -37,7 +38,7 @@ object Eos {
     const val EV_OBJECT_ADDED = 0xC181
     const val EV_OBJECT_ADDED_EX = 0xC1A7
 
-    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP, P_DRIVE, P_METERING, P_AF)
+    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP, P_DRIVE, P_METERING, P_AF, P_AFAREA)
     private fun isStyleCode(v: Int) = v in 0x21..0x2F || v in 0x81..0x8F
 
     /**
@@ -86,6 +87,7 @@ object Eos {
         P_COLORTEMP -> "$v K"
         P_DRIVE -> DRIVE[v] ?: "0x%X".format(v)
         P_AF -> AF[v] ?: "0x%X".format(v)
+        P_AFAREA -> "Mode $v"
         P_METERING -> METERING[v] ?: "0x%X".format(v)
         P_AEMODE -> AE[v] ?: "0x%X".format(v)
         else -> STYLES[v] ?: "0x%X".format(v)

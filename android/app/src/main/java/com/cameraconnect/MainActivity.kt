@@ -236,6 +236,7 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     Slider(vm.burstSeconds, { vm.burstSeconds = (it * 2).roundToInt() / 2f }, valueRange = 0.5f..5f, steps = 8)
                 }
                 PropRow(stringResource(R.string.remote_af), Eos.P_AF, vm, listOf(0, 1, 2))
+                if (vm.eosProps[0xD116] == 0x80000269.toInt()) PropRow(stringResource(R.string.remote_afarea), Eos.P_AFAREA, vm)  // EOS-1D X only, unverified
                 PropRow(stringResource(R.string.remote_metering), Eos.P_METERING, vm, listOf(1, 3, 4, 5))
                 Spacer(Modifier.height(8.dp))
                 Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
@@ -304,33 +305,44 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
                     val bmp = vm.previews[o.handle] ?: vm.thumbs[o.handle]
                     val here = page == pager.currentPage
                     Box(Modifier.fillMaxSize().onSizeChanged { box = it }
-                        // double tap: fit <-> 3x at the tapped point
-                        .pointerInput(here) { detectTapGestures(onDoubleTap = { tap ->
-                            if (!here) return@detectTapGestures
-                            if (scale > 1.05f) { scale = 1f; pan = Offset.Zero }
-                            else { val c = Offset(size.width / 2f, size.height / 2f); scale = 3f; pan = clamp((c - tap) * 2f, 3f) }
-                        }) }
-                        // pinch to zoom (1x..8x) and drag to pan; with one finger at 1x the pager still swipes
+                        // One gesture handler for tap-tap, pinch and pan, so they can't steal events from each other.
+                        // At 1x a single finger is left alone (the pager swipes); once zoomed, a drag pans.
                         .pointerInput(here) {
                             if (!here) return@pointerInput
+                            var lastTapAt = 0L; var lastTapPos = Offset.Zero
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val slop = viewConfiguration.touchSlop
+                                var moved = false; var multi = false; var total = Offset.Zero; var lastUp = down.uptimeMillis
                                 do {
                                     val ev = awaitPointerEvent()
+                                    lastUp = ev.changes.maxOf { it.uptimeMillis }
                                     val fingers = ev.changes.count { it.pressed }
-                                    val c = ev.calculateCentroid()
-                                    // On the finger-lift event the centroid is "unspecified" (NaN); using it blanked the image.
-                                    if (fingers > 0 && c.isSpecified && (fingers >= 2 || scale > 1.01f)) {
+                                    if (fingers >= 2) multi = true
+                                    val c = ev.calculateCentroid()   // "unspecified" (NaN) on the finger-lift event
+                                    if (fingers > 0 && c.isSpecified) {
                                         val zoom = ev.calculateZoom(); val move = ev.calculatePan()
-                                        val center = Offset(size.width / 2f, size.height / 2f)
-                                        val ns = (scale * zoom).coerceIn(1f, 8f)
-                                        val prev = c - move
-                                        pan = if (ns <= 1.01f) Offset.Zero
-                                              else clamp((c - center) - (prev - center - pan) * (ns / scale), ns)
-                                        scale = ns
-                                        ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        total += move
+                                        if (total.getDistance() > slop) moved = true
+                                        if ((multi || moved) && (fingers >= 2 || scale > 1.01f)) {
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            val ns = (scale * zoom).coerceIn(1f, 8f)
+                                            val prev = c - move
+                                            pan = if (ns <= 1.01f) Offset.Zero
+                                                  else clamp((c - center) - (prev - center - pan) * (ns / scale), ns)
+                                            scale = ns
+                                            ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        }
                                     }
                                 } while (ev.changes.any { it.pressed })
+                                // a quick, still touch is a tap; two close together = double tap (fit <-> 3x at the tapped point)
+                                if (!moved && !multi && lastUp - down.uptimeMillis < 300) {
+                                    if (lastUp - lastTapAt < 350 && (down.position - lastTapPos).getDistance() < 120f) {
+                                        lastTapAt = 0L
+                                        if (scale > 1.05f) { scale = 1f; pan = Offset.Zero }
+                                        else { val ctr = Offset(size.width / 2f, size.height / 2f); scale = 3f; pan = clamp((ctr - down.position) * 2f, 3f) }
+                                    } else { lastTapAt = lastUp; lastTapPos = down.position }
+                                }
                             }
                         }) {
                         if (bmp != null) Image(bmp.asImageBitmap(), o.filename,
