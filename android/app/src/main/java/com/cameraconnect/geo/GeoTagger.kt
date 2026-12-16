@@ -6,6 +6,8 @@ import android.location.Location
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.cameraconnect.R
+import com.cameraconnect.t
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.InputStream
@@ -83,9 +85,9 @@ class GeoTagger(private val ctx: Context) {
             if (DocumentsContract.isTreeUri(uri)) gpxFilesIn(uri).forEach { all += read(it) } else all += read(uri)
         }
         points = all.sortedBy { it.t }
-        if (points.isEmpty()) return if (sources.isEmpty()) "Chưa có file GPX" else "Không đọc được điểm nào"
+        if (points.isEmpty()) return ctx.t(if (sources.isEmpty()) R.string.geo_none else R.string.geo_none_read)
         val f = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(tzMinutes * 60)) }
-        return "${points.size} điểm · ${f.format(Date(points.first().t * 1000))} → ${f.format(Date(points.last().t * 1000))}"
+        return ctx.t(R.string.geo_summary, points.size, f.format(Date(points.first().t * 1000)), f.format(Date(points.last().t * 1000)))
     }
 
     private fun read(uri: Uri) = ctx.contentResolver.openInputStream(uri)?.use { GpxParser.parse(it) } ?: emptyList()

@@ -25,7 +25,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.OutputStream
 
-enum class Filter(val label: String) { ALL("Tất cả"), PHOTO("Ảnh"), RAW("RAW"), VIDEO("Video") }
+enum class Filter(@androidx.annotation.StringRes val label: Int) {
+    ALL(R.string.filter_all), PHOTO(R.string.filter_photo), RAW(R.string.filter_raw), VIDEO(R.string.filter_video)
+}
 
 private val RAW_EXT = setOf("cr2", "cr3", "crw", "nef", "nrw", "arw", "sr2", "srf", "raf", "rw2", "orf", "dng")
 private val VIDEO_EXT = setOf("mov", "mp4", "mxf", "avi", "mts", "m2ts", "mpg")
@@ -44,7 +46,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var device: UsbDevice? = null
     private var job: Job? = null
 
-    var status by mutableStateOf("Cắm máy ảnh (Canon, Nikon, Sony, Fujifilm) bằng cáp USB-C")
+    var status by mutableStateOf(ctx.t(R.string.status_plug))
         private set
     var objects by mutableStateOf<List<Ptp.ObjectInfo>>(emptyList()); private set
     var filter by mutableStateOf(Filter.ALL)
@@ -57,7 +59,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var geoOn by mutableStateOf(geo.enabled); private set
     var geoTz by mutableIntStateOf(geo.tzMinutes); private set
     var geoShift by mutableIntStateOf(geo.shiftSec); private set
-    var geoInfo by mutableStateOf("Chưa có file GPX"); private set
+    var geoInfo by mutableStateOf(ctx.t(R.string.geo_none)); private set
     fun enableGeo(v: Boolean) { geo.enabled = v; geoOn = v }
     fun setGeoClock(tzMin: Int, shift: Int) { geo.tzMinutes = tzMin; geo.shiftSec = shift; geoTz = tzMin; geoShift = shift; reloadGeo() }
     fun addGeoSource(uri: Uri) { geo.addSource(uri); reloadGeo() }
@@ -81,7 +83,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 i.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             when (i.action) {
                 permAction -> if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && dev != null) connect(dev)
-                              else status = "Chưa được cấp quyền USB"
+                              else status = ctx.t(R.string.status_perm_denied)
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> disconnect()
             }
         }
@@ -108,7 +110,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         device = dev
         viewModelScope.launch(Dispatchers.IO) {
             lock.withLock {
-                loading = true; status = "Đang kết nối ${dev.productName ?: "camera"}…"
+                loading = true; status = ctx.t(R.string.status_connecting, dev.productName ?: "camera")
                 try {
                     conn?.runCatching { abort() }
                     val c = PtpConnection(usb, dev).also { it.open() }
@@ -125,7 +127,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                         val valid = runCatching {
                             probe.all { p -> c.objectInfo(p.handle).let { it.filename == p.filename && it.size == p.size } }
                         }.getOrDefault(false)
-                        if (valid) { objects = known.values.sortedByDescending { it.captureDate }; status = "Đã nạp ${known.size} tệp từ bộ nhớ đệm, đang tìm ảnh mới…" }
+                        if (valid) { objects = known.values.sortedByDescending { it.captureDate }; status = ctx.t(R.string.status_cache_loaded, known.size) }
                         else known = emptyMap() // card was swapped/formatted: handles no longer mean the same files
                     }
                     if (known.isEmpty()) objects = emptyList()
@@ -133,12 +135,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     // 2) ask the camera only about what the cache doesn't know
                     val all = c.sync(known) { batch ->
                         objects = (objects + batch).sortedByDescending { it.captureDate }
-                        status = "Đang đọc ảnh mới… ${objects.size} tệp"
+                        status = ctx.t(R.string.status_reading_new, objects.size)
                     }
                     objects = all.sortedByDescending { it.captureDate }
                     cc.saveIndex(all)
-                    status = "${Brand.of(dev).label} ${dev.productName ?: ""}: ${all.size} tệp · $newCount chưa tải".replace("  ", " ")
-                } catch (e: Exception) { status = "Lỗi: ${e.message}" }
+                    status = ctx.t(R.string.status_summary, "${Brand.of(dev).label} ${dev.productName ?: ""}".trim(), all.size, newCount)
+                } catch (e: Exception) { status = ctx.t(R.string.status_error, e.message ?: "") }
                 finally { loading = false }
             }
         }
@@ -148,7 +150,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         runCatching { conn?.abort() }; conn = null; device = null
         objects = emptyList(); thumbs.clear(); selected.clear(); cache = null
-        status = "Đã ngắt kết nối"
+        status = ctx.t(R.string.status_disconnected)
     }
 
     fun loadThumb(o: Ptp.ObjectInfo) {
@@ -201,18 +203,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                                 doneBytes += n
                                 progress = (doneBytes.toFloat() / total).coerceAtMost(1f)
                                 val mbs = doneBytes / 1048576.0 / ((SystemClock.elapsedRealtime() - t0) / 1000.0).coerceAtLeast(0.5)
-                                status = "Tải ${idx + 1}/${items.size}: ${o.filename} · %.1f MB/s".format(mbs)
+                                status = ctx.t(R.string.status_downloading, idx + 1, items.size, o.filename, "%.1f".format(mbs))
                             }) tagged++
                         }
                         ok++; selected.remove(o.handle); downloaded = downloaded + o.uid; cache?.markDownloaded(o.uid)
                     } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { status = "Lỗi ${o.filename}: ${e.message}" }
+                    catch (e: Exception) { status = ctx.t(R.string.status_file_error, o.filename, e.message ?: "") }
                     ctx.startService(Intent(ctx, DownloadService::class.java)
-                        .putExtra("max", items.size).putExtra("cur", idx + 1).putExtra("text", "Đã tải ${idx + 1}/${items.size}"))
+                        .putExtra("max", items.size).putExtra("cur", idx + 1).putExtra("text", ctx.t(R.string.notif_progress, idx + 1, items.size)))
                 }
-                status = "Đã lưu $ok/${items.size} tệp vào Pictures/Camera Connect" + if (geoOn) " · gắn vị trí $tagged" else ""
+                status = ctx.t(R.string.status_saved, ok, items.size) + if (geoOn) ctx.t(R.string.status_geo_tagged, tagged) else ""
             } catch (e: CancellationException) {
-                status = "Đã hủy. Đang kết nối lại camera…"
+                status = ctx.t(R.string.status_cancelled)
                 // A half-finished PTP data phase can't be resumed: drop the link and reopen the session.
                 runCatching { conn?.abort() }; conn = null
                 device?.let { d -> withContext(NonCancellable) { reopen(d) } }
@@ -224,8 +226,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reopen(dev: UsbDevice) {
-        try { conn = PtpConnection(usb, dev).also { it.open() }; status = "Đã hủy tải. Camera đã sẵn sàng" }
-        catch (e: Exception) { status = "Hãy rút và cắm lại cáp (${e.message})" }
+        try { conn = PtpConnection(usb, dev).also { it.open() }; status = ctx.t(R.string.status_cancel_ready) }
+        catch (e: Exception) { status = ctx.t(R.string.status_replug, e.message ?: "") }
     }
 
     /** Returns true if a GPS position was attached. */
