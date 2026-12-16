@@ -34,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cameraconnect.canon.Eos
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -212,7 +214,7 @@ private fun RemoteDialog(vm: CameraViewModel) {
                 PropRow(stringResource(R.string.remote_ev), Eos.P_EXPCOMP, vm)
                 PropRow(stringResource(R.string.remote_wb), Eos.P_WB, vm)
                 ColorTempRow(vm)
-                PropRow(stringResource(R.string.remote_style), Eos.P_STYLE, vm, Eos.STYLES.keys.toList())
+                StyleSection(vm)
                 Spacer(Modifier.height(8.dp))
                 Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
                     Text(stringResource(R.string.remote_shoot), style = MaterialTheme.typography.titleLarge)
@@ -302,6 +304,24 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
                     }
                     FilledTonalButton({ vm.toggle(cur.handle) }) { Text(stringResource(if (sel) R.string.viewer_selected else R.string.viewer_select)) }
                 }
+            }
+        }
+    }
+}
+
+/** Built-in Picture Styles as one-tap chips (the camera's own list when it reports one). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StyleSection(vm: CameraViewModel) {
+    val cur = vm.eosProps[Eos.P_STYLE]
+    val reported = vm.eosAvail[Eos.P_STYLE]?.takeIf { it.isNotEmpty() }?.distinct()
+    val known = Eos.STYLES.keys.toList()
+    val ordered = if (reported == null) known else known.filter { it in reported } + reported.filter { it !in known }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.remote_style), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (ordered + listOfNotNull(cur).filter { it !in ordered }).forEach { code ->
+                FilterChip(cur == code, { vm.setProp(Eos.P_STYLE, code) }, { Text(Eos.label(Eos.P_STYLE, code)) })
             }
         }
     }
