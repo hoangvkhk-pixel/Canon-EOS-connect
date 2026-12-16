@@ -105,4 +105,5 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_author">Author: %1$s</string>
     <string name="about_desc">Transfer photos and videos from Canon, Nikon, Sony and Fujifilm cameras over a USB-C cable, with remote control for Canon EOS.</string>
+    <string name="remote_quality">Image quality</string>
 </resources>

@@ -104,4 +104,5 @@
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_author">Tác giả: %1$s</string>
     <string name="about_desc">Chuyển ảnh và video từ máy ảnh Canon, Nikon, Sony, Fujifilm qua cáp USB-C, có điều khiển từ xa cho Canon EOS.</string>
+    <string name="remote_quality">Chất lượng ảnh</string>
 </resources>

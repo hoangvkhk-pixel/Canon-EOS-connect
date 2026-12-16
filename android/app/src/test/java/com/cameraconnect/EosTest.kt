@@ -58,4 +58,16 @@ class EosTest {
         assertEquals("Av", Eos.label(Eos.P_AE_SET, 2)); assertEquals("M", Eos.label(Eos.P_AE_SET, 3))
         assertEquals("Bulb", Eos.label(Eos.P_AE_SET, 4)); assertEquals("C1", Eos.label(Eos.P_AE_SET, 7))
     }
+
+    @Test fun imageQualityMatchesRealCameraPayloads() {
+        // payloads copied from a Canon 7D diagnostics log
+        val raw = "0100000010000000060000000000000004000000"
+        assertEquals("RAW", Eos.formatName(Eos.decodeFormat(raw)!!))
+        assertEquals("M-RAW", Eos.formatName(Eos.decodeFormat("0100000010000000060000000100000004000000")!!))
+        assertEquals("S-RAW", Eos.formatName(Eos.decodeFormat("0100000010000000060000000200000004000000")!!))
+        assertEquals("JPEG L Fine", Eos.formatName(Eos.decodeFormat("0100000010000000010000000000000003000000")!!))
+        assertEquals("JPEG M Normal", Eos.formatName(Eos.decodeFormat("0100000010000000010000000100000002000000")!!))
+        assertEquals(raw, Eos.formatRaw(listOf(Eos.Fmt(6, 0, 4))))
+        assertEquals("0100000010000000010000000100000003000000", Eos.formatRaw(listOf(Eos.Fmt(1, 1, 3))))
+    }
 }

@@ -31,6 +31,7 @@ object Eos {
     const val P_DRIVE = 0xD106              // single / continuous / self-timer
     const val P_METERING = 0xD107
     const val P_AE_SET = 0xD138             // writes the exposure mode (P/Tv/Av/M/Bulb/C1…); 0xD105 then reports it. Seen on the 1D X.
+    const val P_IMAGE_FORMAT = 0xD120       // image quality: a structure, decoded below from real camera events
     const val P_EVF_OUT = 0xD1B0            // live view output: 0 off, 2 = to the PC/phone
     const val P_EVF_MODE = 0xD1B1           // live view mode: 0 off, 1 on
     const val P_AF = 0xD108                 // One Shot / AI Servo / AI Focus
@@ -52,6 +53,40 @@ object Eos {
     fun detectStyleProp(avail: Map<Int, List<Int>>): Int =
         avail.filter { (k, v) -> k !in KNOWN_PROPS && v.size >= 3 && v.all(::isStyleCode) }
             .maxByOrNull { it.value.size }?.key ?: P_STYLE
+
+    /**
+     * One stored-file format. type: 1 JPEG, 6 RAW. size: 0 L, 1 M, 2 S (for RAW: RAW / M-RAW / S-RAW).
+     * comp: JPEG 3 = Fine, 2 = Normal; RAW 4. Layout seen from a 7D: [count] then per entry [0x10, type, size, comp] (all u32 LE).
+     * Checked against the camera's shots-remaining counter while cycling through the qualities.
+     */
+    data class Fmt(val type: Int, val size: Int, val comp: Int)
+
+    private fun le(v: Int) = "%02X%02X%02X%02X".format(v and 0xFF, (v ushr 8) and 0xFF, (v ushr 16) and 0xFF, (v ushr 24) and 0xFF)
+    private fun word(h: String) = (h.substring(6, 8) + h.substring(4, 6) + h.substring(2, 4) + h.substring(0, 2)).toLong(16).toInt()
+
+    /** The value payload exactly as the camera reports it (hex), for comparing after a set. */
+    fun formatRaw(es: List<Fmt>) = le(es.size) + es.joinToString("") { le(0x10) + le(it.type) + le(it.size) + le(it.comp) }
+
+    fun decodeFormat(raw: String): List<Fmt>? {
+        if (raw.length < 8 || raw.length % 8 != 0) return null
+        val w = raw.chunked(8).map(::word)
+        val n = w[0]
+        if (n !in 1..3 || w.size < 1 + 4 * n) return null
+        return (0 until n).map { i -> Fmt(w[2 + 4 * i], w[3 + 4 * i], w[4 + 4 * i]) }
+    }
+
+    fun fmtName(f: Fmt): String = when (f.type) {
+        6 -> when (f.size) { 0 -> "RAW"; 1 -> "M-RAW"; 2 -> "S-RAW"; else -> "RAW(${f.size})" }
+        1 -> "JPEG " + when (f.size) { 0 -> "L"; 1 -> "M"; 2 -> "S"; 5 -> "M2"; 14 -> "S1"; 15 -> "S2"; 16 -> "S3"; else -> "#${f.size}" } +
+             " " + when (f.comp) { 3 -> "Fine"; 2 -> "Normal"; else -> "c${f.comp}" }
+        else -> "type ${f.type}"
+    }
+    fun formatName(es: List<Fmt>) = es.joinToString(" + ") { fmtName(it) }
+
+    val FORMAT_PRESETS: List<List<Fmt>> = listOf(
+        listOf(Fmt(1, 0, 3)), listOf(Fmt(1, 0, 2)), listOf(Fmt(1, 1, 3)), listOf(Fmt(1, 1, 2)), listOf(Fmt(1, 2, 3)), listOf(Fmt(1, 2, 2)),
+        listOf(Fmt(6, 0, 4)), listOf(Fmt(6, 1, 4)), listOf(Fmt(6, 2, 4)),
+        listOf(Fmt(6, 0, 4), Fmt(1, 0, 3)), listOf(Fmt(6, 0, 4), Fmt(1, 0, 2)))
 
     fun supported(ops: Set<Int>) = OP_SET_REMOTE_MODE in ops && OP_GET_EVENT in ops && OP_SET_PROP in ops
 
@@ -163,6 +198,13 @@ class CanonRemote(private val c: PtpConnection, private val ops: Set<Int>) {
     }
 
     /** [holdMs] keeps the shutter pressed that long, so continuous drive modes fire a burst. */
+    fun setImageFormat(es: List<Eos.Fmt>) {
+        val total = 12 + 16 * es.size
+        val b = Ptp.buf(total).apply { putInt(total); putInt(Eos.P_IMAGE_FORMAT); putInt(es.size) }
+        es.forEach { b.putInt(0x10); b.putInt(it.type); b.putInt(it.size); b.putInt(it.comp) }
+        c.transact(Eos.OP_SET_PROP, dataOut = b.array())
+    }
+
     fun liveStart() { set(Eos.P_EVF_MODE, 1); set(Eos.P_EVF_OUT, 2) }
     fun liveStop() { runCatching { set(Eos.P_EVF_OUT, 0) }; runCatching { set(Eos.P_EVF_MODE, 0) } }
     fun liveFrame(): ByteArray = c.transact(Eos.OP_GET_VIEWFINDER, intArrayOf(0x00100000))

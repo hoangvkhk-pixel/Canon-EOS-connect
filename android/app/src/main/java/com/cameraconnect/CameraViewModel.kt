@@ -186,6 +186,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     /** Lets the user mark in the diagnostics log what they are about to do on the camera body. */
     fun logNote(t: String) { if (t.isNotBlank()) log(">>> " + t.trim()) }
     private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 60) remoteLog.removeAt(0) }
+    val eosRaw = mutableStateMapOf<Int, String>()    // full value payload (hex) per property
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()
     private var eos: CanonRemote? = null
@@ -448,6 +449,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 if (e.raw.length > 8 && rawSeen.put(e.code, e.raw).let { it != null && it != e.raw } && old == e.value)
                     log("changed(detail) 0x%X: %s".format(e.code, e.raw.take(48)))
                 eosProps[e.code] = e.value
+                eosRaw[e.code] = e.raw
             }
             is Eos.Event.Avail -> {
                 val prev = eosAvail[e.code]
@@ -461,7 +463,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRemote() {
         val c = conn ?: return
-        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear(); rawSeen.clear()
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosRaw.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear(); rawSeen.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             var restarts = 0
             try {
@@ -492,6 +494,22 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } finally { withContext(NonCancellable) { lock.withLock { runCatching { eos?.exit() }; eos = null } } }
+        }
+    }
+
+    /** Image quality is a structure, so check the camera's own report of it afterwards rather than a single number. */
+    fun setQuality(es: List<Eos.Fmt>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val want = Eos.formatRaw(es)
+            try {
+                val r = eos ?: run { remoteStatus = ctx.t(R.string.remote_error, "session ended"); return@launch }
+                remoteStatus = ""
+                lock.withLock { r.setImageFormat(es) }
+                log("SET quality %s (sent)".format(Eos.formatName(es)))
+                repeat(8) { delay(250); if (eosRaw[Eos.P_IMAGE_FORMAT]?.startsWith(want) == true) { log("quality now %s".format(Eos.formatName(es))); return@launch } }
+                log("quality: no change seen (camera reports %s)".format(eosRaw[Eos.P_IMAGE_FORMAT]?.take(48)))
+                remoteStatus = ctx.t(R.string.remote_rejected, Eos.formatName(es))
+            } catch (e: Exception) { log("SET quality failed: ${e.message}"); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
         }
     }
 

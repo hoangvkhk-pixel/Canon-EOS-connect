@@ -233,6 +233,7 @@ private fun RemoteDialog(vm: CameraViewModel) {
                 PropRow(stringResource(R.string.remote_aperture), Eos.P_APERTURE, vm)
                 PropRow(stringResource(R.string.remote_shutter), Eos.P_SHUTTER, vm)
                 PropRow(stringResource(R.string.remote_ev), Eos.P_EXPCOMP, vm)
+                QualityRow(vm)
                 PropRow(stringResource(R.string.remote_wb), Eos.P_WB, vm)
                 ColorTempRow(vm)
                 StyleSection(vm)
@@ -499,7 +500,7 @@ private fun LiveSection(vm: CameraViewModel) {
     }
 }
 
-private const val AUTHOR = "hoangvkhk-pixel"
+private const val AUTHOR = "Lê Nguyễn Hoàng"
 private const val REPO = "github.com/hoangvkhk-pixel/Canon-EOS-connect"
 
 @Composable
@@ -518,4 +519,23 @@ private fun AboutDialog(activity: Activity, onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.remote_close)) } },
     )
+}
+
+/** Image quality (JPEG/RAW sizes), decoded from the camera's own structure. */
+@Composable
+private fun QualityRow(vm: CameraViewModel) {
+    var open by remember { mutableStateOf(false) }
+    val raw = vm.eosRaw[Eos.P_IMAGE_FORMAT]
+    val current = raw?.let { Eos.decodeFormat(it) }?.let { Eos.formatName(it) } ?: "—"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.remote_quality), Modifier.weight(1f))
+        Box {
+            OutlinedButton({ open = true }, enabled = raw != null) { Text(current) }
+            DropdownMenu(open, { open = false }) {
+                Eos.FORMAT_PRESETS.forEach { p ->
+                    DropdownMenuItem(text = { Text(Eos.formatName(p)) }, onClick = { vm.setQuality(p); open = false })
+                }
+            }
+        }
+    }
 }
