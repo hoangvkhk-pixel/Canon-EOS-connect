@@ -50,4 +50,20 @@
     <string name="geo_note">JPG : écrit dans l\'EXIF. RAW : un fichier .xmp est enregistré dans Documents/Camera Connect. Vidéo non prise en charge.</string>
     <string name="done">Terminé</string>
     <string name="lang_system">Par défaut du système</string>
+    <string name="remote_open">Télécommande</string>
+    <string name="remote_title">Prise de vue à distance</string>
+    <string name="remote_close">Fermer</string>
+    <string name="remote_shoot">Déclencher</string>
+    <string name="remote_iso">ISO</string>
+    <string name="remote_aperture">Ouverture</string>
+    <string name="remote_shutter">Vitesse d\'obturation</string>
+    <string name="remote_ev">Correction d\'expo.</string>
+    <string name="remote_wb">Balance des blancs</string>
+    <string name="remote_style">Picture Style</string>
+    <string name="remote_mode">Mode</string>
+    <string name="remote_note">Les photos sont enregistrées sur la carte mémoire de l\'appareil, puis apparaissent dans la liste. Canon uniquement.</string>
+    <string name="remote_entering">Démarrage de la télécommande…</string>
+    <string name="remote_waiting">En attente des réglages de l\'appareil…</string>
+    <string name="remote_error">Erreur de télécommande : %1$s</string>
+    <string name="remote_shot_ok">Photo prise. Actualisation de la liste…</string>
 </resources>

@@ -29,6 +29,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.rememberScrollState as rememberScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.cameraconnect.canon.Eos
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
@@ -60,6 +65,7 @@ private fun Screen(vm: CameraViewModel) {
     val shown = vm.visible
     var showGeo by remember { mutableStateOf(false) }
     if (showGeo) GeoDialog(vm) { showGeo = false }
+    if (vm.remoteOpen) RemoteDialog(vm)
     Scaffold(
         topBar = {
             Column {
@@ -73,6 +79,7 @@ private fun Screen(vm: CameraViewModel) {
                     FilterChip(vm.onlyNew, { vm.onlyNew = !vm.onlyNew }, { Text(stringResource(R.string.filter_new, vm.newCount)) })
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (vm.canRemote) TextButton(vm::openRemote) { Text(stringResource(R.string.remote_open)) }
                     TextButton(vm::selectNew, enabled = shown.isNotEmpty()) { Text(stringResource(R.string.action_select_new)) }
                     TextButton(vm::selectVisible, enabled = shown.isNotEmpty()) { Text(stringResource(R.string.action_select_all)) }
                     TextButton(vm::clearSelection, enabled = vm.selected.isNotEmpty()) { Text(stringResource(R.string.action_clear)) }
@@ -171,3 +178,48 @@ private fun LanguageMenu() {
 }
 
 private fun pick(a: Activity, code: String) { LocaleHelper.set(a, code); a.recreate() }
+
+@Composable
+private fun RemoteDialog(vm: CameraViewModel) {
+    Dialog(vm::closeRemote, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScroll()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.remote_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(vm::closeRemote) { Text(stringResource(R.string.remote_close)) }
+                }
+                vm.eosProps[Eos.P_AEMODE]?.let {
+                    Row { Text(stringResource(R.string.remote_mode), Modifier.weight(1f)); Text(Eos.label(Eos.P_AEMODE, it), style = MaterialTheme.typography.titleMedium) }
+                }
+                PropRow(stringResource(R.string.remote_iso), Eos.P_ISO, vm)
+                PropRow(stringResource(R.string.remote_aperture), Eos.P_APERTURE, vm)
+                PropRow(stringResource(R.string.remote_shutter), Eos.P_SHUTTER, vm)
+                PropRow(stringResource(R.string.remote_ev), Eos.P_EXPCOMP, vm)
+                PropRow(stringResource(R.string.remote_wb), Eos.P_WB, vm)
+                PropRow(stringResource(R.string.remote_style), Eos.P_STYLE, vm, Eos.STYLES.keys.toList())
+                Spacer(Modifier.height(8.dp))
+                Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
+                    Text(stringResource(R.string.remote_shoot), style = MaterialTheme.typography.titleLarge)
+                }
+                if (vm.remoteStatus.isNotEmpty()) Text(vm.remoteStatus, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.remote_note), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropRow(title: String, prop: Int, vm: CameraViewModel, fallback: List<Int> = emptyList()) {
+    var open by remember { mutableStateOf(false) }
+    val cur = vm.eosProps[prop]
+    val options = vm.eosAvail[prop] ?: fallback
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f))
+        Box {
+            OutlinedButton({ open = true }, enabled = cur != null && options.isNotEmpty()) { Text(cur?.let { Eos.label(prop, it) } ?: "—") }
+            DropdownMenu(open, { open = false }) {
+                options.forEach { v -> DropdownMenuItem(text = { Text(Eos.label(prop, v)) }, onClick = { vm.setProp(prop, v); open = false }) }
+            }
+        }
+    }
+}

@@ -34,11 +34,15 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
     fun abort() { conn?.releaseInterface(iface); conn?.close(); conn = null }
 
     /** Runs one PTP transaction. Data-in payload goes to [sink] if given, else is returned. */
-    fun transact(op: Int, params: IntArray = IntArray(0), sink: OutputStream? = null): ByteArray {
+    fun transact(op: Int, params: IntArray = IntArray(0), sink: OutputStream? = null, dataOut: ByteArray? = null): ByteArray {
         val c = conn ?: throw IOException("Not connected")
         val tx = if (op == Ptp.OP_OPEN_SESSION) 0 else ++txId
         val cmd = Ptp.container(Ptp.CONTAINER_COMMAND, op, tx, params)
         if (c.bulkTransfer(epOut, cmd, cmd.size, 5000) < 0) throw IOException("USB write failed")
+        if (dataOut != null) {   // data-out phase (vendor "set property" commands)
+            val d = Ptp.container(Ptp.CONTAINER_DATA, op, tx, payload = dataOut)
+            if (c.bulkTransfer(epOut, d, d.size, 5000) < 0) throw IOException("USB write failed")
+        }
 
         val out = sink ?: ByteArrayOutputStream()
         var remaining = 0L

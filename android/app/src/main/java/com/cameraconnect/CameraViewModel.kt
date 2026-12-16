@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.cameraconnect.canon.CanonRemote
+import com.cameraconnect.canon.Eos
 import com.cameraconnect.geo.GeoTagger
 import com.cameraconnect.ptp.Ptp
 import androidx.exifinterface.media.ExifInterface
@@ -53,6 +55,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var onlyNew by mutableStateOf(false)
     var downloaded by mutableStateOf<Set<String>>(emptySet()); private set
     private var cache: CameraCache? = null
+
+    // ---- Canon remote control ----
+    var canRemote by mutableStateOf(false); private set
+    var remoteOpen by mutableStateOf(false); private set
+    var remoteStatus by mutableStateOf(""); private set
+    var shooting by mutableStateOf(false); private set
+    val eosProps = mutableStateMapOf<Int, Int>()
+    val eosAvail = mutableStateMapOf<Int, List<Int>>()
+    private var eos: CanonRemote? = null
+    private var pollJob: Job? = null
+    private var deviceOps: Set<Int> = emptySet()
+    private var refreshing = false
 
     // ---- geotagging from GPSLogger GPX files ----
     private val geo = GeoTagger(app)
@@ -116,6 +130,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     val c = PtpConnection(usb, dev).also { it.open() }
                     conn = c
                     val info = c.deviceInfo()
+                    deviceOps = info.ops
+                    canRemote = Brand.of(dev) == Brand.CANON && Eos.supported(info.ops)
                     val cc = CameraCache(ctx, "${dev.vendorId}-${info.serial.ifBlank { info.model.ifBlank { dev.productId.toString() } }}")
                     cache = cc
                     downloaded = cc.loadDownloaded()
@@ -147,7 +163,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnect() {
-        job?.cancel()
+        job?.cancel(); closeRemote(); canRemote = false
         runCatching { conn?.abort() }; conn = null; device = null
         objects = emptyList(); thumbs.clear(); selected.clear(); cache = null
         status = ctx.t(R.string.status_disconnected)
@@ -278,6 +294,65 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         override fun write(b: ByteArray, off: Int, len: Int) { o.write(b, off, len); cb(len) }
         override fun flush() = o.flush()
         override fun close() = o.close()
+    }
+
+    fun openRemote() {
+        val c = conn ?: return
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear()
+        pollJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                lock.withLock { eos = CanonRemote(c, deviceOps).also { it.enter() } }
+                remoteStatus = ctx.t(R.string.remote_waiting)
+                while (isActive) {
+                    val events = lock.withLock { eos!!.poll() }
+                    for (e in events) when (e) {
+                        is Eos.Event.Prop -> eosProps[e.code] = e.value
+                        is Eos.Event.Avail -> eosAvail[e.code] = e.values
+                        is Eos.Event.Added -> refreshAfterShot()
+                    }
+                    if (eosProps.isNotEmpty() && remoteStatus == ctx.t(R.string.remote_waiting)) remoteStatus = ""
+                    delay(400)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
+            finally { withContext(NonCancellable) { lock.withLock { runCatching { eos?.exit() }; eos = null } } }
+        }
+    }
+
+    fun closeRemote() { remoteOpen = false; pollJob?.cancel(); pollJob = null }
+
+    fun setProp(code: Int, value: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try { lock.withLock { eos?.set(code, value) } }
+            catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
+        }
+    }
+
+    fun shoot() {
+        if (shooting) return
+        shooting = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try { lock.withLock { eos?.shoot() }; remoteStatus = ctx.t(R.string.remote_shot_ok) }
+            catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
+            finally { shooting = false }
+        }
+    }
+
+    /** New frame is on the card: re-sync the list (best effort) so it shows up for download. */
+    private fun refreshAfterShot() {
+        if (refreshing) return
+        refreshing = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                delay(1500)
+                lock.withLock {
+                    val c = conn ?: return@withLock
+                    val all = c.sync(objects.associateBy { it.handle }) { }
+                    objects = all.sortedByDescending { it.captureDate }
+                    cache?.saveIndex(all)
+                }
+            } catch (_: Exception) { } finally { refreshing = false }
+        }
     }
 
     override fun onCleared() { ctx.unregisterReceiver(receiver); runCatching { conn?.abort() } }

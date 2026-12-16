@@ -17,3 +17,7 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - macOS: (tạm dừng, ưu tiên Android)
 
 > Trạng thái: bản khởi tạo (MVP), **chưa được build/test trên thiết bị thật**. Mã được viết trong môi trường Linux không có Android SDK/Xcode.
+
+## Phiên bản
+- **2.0** — `dist/CameraConnect-2.0-debug.apk` (tag `v2.0`): đa hãng, bộ nhớ đệm, gắn vị trí GPX, 7 ngôn ngữ.
+- **3.0** — `dist/CameraConnect-3.0-debug.apk`: thêm **điều khiển từ xa riêng cho Canon EOS** (chụp, ISO, khẩu độ, tốc độ màn trập, bù sáng, cân bằng trắng, chọn Picture Style có sẵn). Chưa có: chỉnh chi tiết Picture Style, nạp file .pf2/.pf3, xem trực tiếp (live view). Chưa kiểm tra trên máy thật.

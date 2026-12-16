@@ -50,4 +50,20 @@
     <string name="geo_note">JPG ghi thẳng vào EXIF. RAW lưu file .xmp trong Documents/Camera Connect. Video chưa hỗ trợ.</string>
     <string name="done">Xong</string>
     <string name="lang_system">Theo hệ thống</string>
+    <string name="remote_open">Điều khiển</string>
+    <string name="remote_title">Chụp từ xa</string>
+    <string name="remote_close">Đóng</string>
+    <string name="remote_shoot">Chụp</string>
+    <string name="remote_iso">ISO</string>
+    <string name="remote_aperture">Khẩu độ</string>
+    <string name="remote_shutter">Tốc độ màn trập</string>
+    <string name="remote_ev">Bù sáng</string>
+    <string name="remote_wb">Cân bằng trắng</string>
+    <string name="remote_style">Picture Style</string>
+    <string name="remote_mode">Chế độ</string>
+    <string name="remote_note">Ảnh được lưu vào thẻ nhớ máy ảnh, rồi hiện trong danh sách. Chỉ dành cho Canon.</string>
+    <string name="remote_entering">Đang bật điều khiển từ xa…</string>
+    <string name="remote_waiting">Đang chờ thông số từ máy ảnh…</string>
+    <string name="remote_error">Lỗi điều khiển: %1$s</string>
+    <string name="remote_shot_ok">Đã chụp. Đang làm mới danh sách…</string>
 </resources>

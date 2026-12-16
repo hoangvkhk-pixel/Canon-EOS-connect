@@ -50,4 +50,20 @@
     <string name="geo_note">JPG: wird in die EXIF-Daten geschrieben. RAW: eine .xmp-Datei wird in Documents/Camera Connect gespeichert. Video wird nicht unterstützt.</string>
     <string name="done">Fertig</string>
     <string name="lang_system">Systemstandard</string>
+    <string name="remote_open">Fernsteuerung</string>
+    <string name="remote_title">Fernauslösung</string>
+    <string name="remote_close">Schließen</string>
+    <string name="remote_shoot">Auslösen</string>
+    <string name="remote_iso">ISO</string>
+    <string name="remote_aperture">Blende</string>
+    <string name="remote_shutter">Verschlusszeit</string>
+    <string name="remote_ev">Belichtungskorrektur</string>
+    <string name="remote_wb">Weißabgleich</string>
+    <string name="remote_style">Picture Style</string>
+    <string name="remote_mode">Modus</string>
+    <string name="remote_note">Fotos werden auf der Speicherkarte der Kamera gespeichert und erscheinen dann in der Liste. Nur Canon.</string>
+    <string name="remote_entering">Fernsteuerung wird gestartet…</string>
+    <string name="remote_waiting">Warte auf Kameraeinstellungen…</string>
+    <string name="remote_error">Fehler bei der Fernsteuerung: %1$s</string>
+    <string name="remote_shot_ok">Foto aufgenommen. Liste wird aktualisiert…</string>
 </resources>

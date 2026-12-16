@@ -81,13 +81,14 @@ object Ptp {
         return ObjectInfo(handle, storage, format, size, thumbSize, w, h, parent, name, date)
     }
 
-    data class DeviceInfo(val manufacturer: String, val model: String, val serial: String)
+    data class DeviceInfo(val manufacturer: String, val model: String, val serial: String, val ops: Set<Int> = emptySet())
 
     fun parseDeviceInfo(data: ByteArray): DeviceInfo = try {
         val b = wrap(data)
         b.short; b.int; b.short; b.getPtpString(); b.short       // version, vendor ext id/ver/desc, functional mode
-        repeat(5) { val n = b.int; b.position(b.position() + n * 2) } // ops, events, props, capture fmts, image fmts
+        val nOps = b.int; val ops = HashSet<Int>().apply { repeat(nOps) { add(b.short.toInt() and 0xFFFF) } }
+        repeat(4) { val n = b.int; b.position(b.position() + n * 2) } // events, props, capture fmts, image fmts
         val man = b.getPtpString(); val model = b.getPtpString(); b.getPtpString()
-        DeviceInfo(man, model, b.getPtpString())
+        DeviceInfo(man, model, b.getPtpString(), ops)
     } catch (e: Exception) { DeviceInfo("", "", "") }
 }
