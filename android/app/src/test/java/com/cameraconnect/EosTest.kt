@@ -52,4 +52,10 @@ class EosTest {
         assertEquals("AI Servo", Eos.label(Eos.P_AF, 1)); assertEquals("Evaluative", Eos.label(Eos.P_METERING, 3))
         assertEquals(0xD110, Eos.P_STYLE)
     }
+
+    @Test fun exposureModeSetterUsesModeNames() {
+        assertEquals("P", Eos.label(Eos.P_AE_SET, 0)); assertEquals("Tv", Eos.label(Eos.P_AE_SET, 1))
+        assertEquals("Av", Eos.label(Eos.P_AE_SET, 2)); assertEquals("M", Eos.label(Eos.P_AE_SET, 3))
+        assertEquals("Bulb", Eos.label(Eos.P_AE_SET, 4)); assertEquals("C1", Eos.label(Eos.P_AE_SET, 7))
+    }
 }

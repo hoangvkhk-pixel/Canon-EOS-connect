@@ -92,7 +92,6 @@
     <string name="remote_metering">Mode de mesure</string>
     <string name="remote_burst">Durée de la rafale : %1$s s</string>
     <string name="remote_rejected">L\'appareil n\'a pas accepté « %1$s ». Il est peut-être verrouillé par un commutateur ou un réglage de l\'appareil.</string>
-    <string name="remote_afarea">Zone AF (expérimental)</string>
     <string name="remote_clear">Effacer le journal</string>
     <string name="remote_note_hint">Note (ex. zone AF = spot)</string>
     <string name="remote_note_add">Ajouter</string>

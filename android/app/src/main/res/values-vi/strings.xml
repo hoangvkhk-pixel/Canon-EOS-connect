@@ -92,7 +92,6 @@
     <string name="remote_metering">Chế độ đo sáng</string>
     <string name="remote_burst">Thời gian bấm giữ: %1$s giây</string>
     <string name="remote_rejected">Máy ảnh không nhận “%1$s”. Có thể bị khóa bởi công tắc hoặc cài đặt trên máy.</string>
-    <string name="remote_afarea">Vùng AF (thử nghiệm)</string>
     <string name="remote_clear">Xóa nhật ký</string>
     <string name="remote_note_hint">Ghi chú (vd: vùng AF = điểm đơn)</string>
     <string name="remote_note_add">Thêm</string>

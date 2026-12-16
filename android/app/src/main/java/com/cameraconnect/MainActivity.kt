@@ -216,8 +216,10 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     Text(stringResource(R.string.remote_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(vm::closeRemote) { Text(stringResource(R.string.remote_close)) }
                 }
+                val modeChoices = vm.eosAvail[Eos.P_AE_SET]?.takeIf { it.size > 1 }
                 vm.eosProps[Eos.P_AEMODE]?.let {
-                    if ((vm.eosAvail[Eos.P_AEMODE]?.size ?: 0) > 1) PropRow(stringResource(R.string.remote_mode), Eos.P_AEMODE, vm)
+                    if (modeChoices != null) ModeRow(vm, modeChoices, it)
+                    else if ((vm.eosAvail[Eos.P_AEMODE]?.size ?: 0) > 1) PropRow(stringResource(R.string.remote_mode), Eos.P_AEMODE, vm)
                     else {
                         Row { Text(stringResource(R.string.remote_mode), Modifier.weight(1f)); Text(Eos.label(Eos.P_AEMODE, it), style = MaterialTheme.typography.titleMedium) }
                         Text(stringResource(R.string.remote_mode_hint), style = MaterialTheme.typography.bodySmall)
@@ -236,7 +238,6 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     Slider(vm.burstSeconds, { vm.burstSeconds = (it * 2).roundToInt() / 2f }, valueRange = 0.5f..5f, steps = 8)
                 }
                 PropRow(stringResource(R.string.remote_af), Eos.P_AF, vm, listOf(0, 1, 2))
-                if (vm.eosProps[0xD116] == 0x80000269.toInt()) PropRow(stringResource(R.string.remote_afarea), Eos.P_AFAREA, vm)  // EOS-1D X only, unverified
                 PropRow(stringResource(R.string.remote_metering), Eos.P_METERING, vm, listOf(1, 3, 4, 5))
                 Spacer(Modifier.height(8.dp))
                 Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
@@ -452,4 +453,21 @@ private fun DeleteDialog(vm: CameraViewModel, onClose: () -> Unit) {
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.btn_cancel)) } },
     )
+}
+
+/** Shooting mode (P/Tv/Av/M…): shown by 0xD105, changed by writing 0xD138 on bodies that allow it. */
+@Composable
+private fun ModeRow(vm: CameraViewModel, choices: List<Int>, current: Int) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.remote_mode), Modifier.weight(1f))
+        Box {
+            OutlinedButton({ open = true }) { Text(Eos.label(Eos.P_AEMODE, current)) }
+            DropdownMenu(open, { open = false }) {
+                Eos.sorted(Eos.P_AE_SET, choices).forEach { v ->
+                    DropdownMenuItem(text = { Text(Eos.label(Eos.P_AE_SET, v)) }, onClick = { vm.setProp(Eos.P_AE_SET, v); open = false })
+                }
+            }
+        }
+    }
 }
