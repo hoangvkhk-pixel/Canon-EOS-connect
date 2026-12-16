@@ -1,6 +1,6 @@
-# Canon EOS Connect
+# Camera Connect
 
-Chuyển ảnh/video từ máy ảnh Canon EOS sang **Android** hoặc **macOS** qua cáp USB-C (giao thức PTP).
+Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi máy hỗ trợ PTP/MTP) sang **Android** hoặc **macOS** qua cáp USB-C (giao thức PTP).
 
 | | Thư mục | Công nghệ |
 |---|---|---|
@@ -8,7 +8,7 @@ Chuyển ảnh/video từ máy ảnh Canon EOS sang **Android** hoặc **macOS**
 | macOS | `macos/` | Swift + SwiftUI, ImageCaptureCore |
 
 ## Dùng
-1. Trên máy ảnh: menu kết nối USB → chế độ **Photo import / PTP** (không dùng chế độ Remote/EOS Utility).
+1. Trên máy ảnh: đặt USB sang **PTP / MTP** (không dùng Mass Storage hay chế độ Remote/Tether). Chi tiết từng hãng: `Brand.kt`.
 2. Cáp USB-C ↔ USB-C (điện thoại hỗ trợ OTG/USB host). Android sẽ hỏi quyền USB, app tự mở.
 3. Chọn ảnh → Tải. Android lưu vào `Pictures/Canon Connect`; macOS lưu vào thư mục đã chọn.
 

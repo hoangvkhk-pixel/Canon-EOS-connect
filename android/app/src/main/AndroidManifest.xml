@@ -6,7 +6,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
     <application
         android:label="@string/app_name"
-        android:theme="@style/Theme.CanonConnect"
+        android:theme="@style/Theme.CameraConnect"
         android:allowBackup="true">
         <activity
             android:name=".MainActivity"

@@ -1,4 +1,4 @@
-package com.canonconnect
+package com.cameraconnect
 
 import android.app.*
 import android.content.Intent
@@ -17,7 +17,7 @@ class DownloadService : Service() {
         val cur = i?.getIntExtra("cur", 0) ?: 0
         val n = Notification.Builder(this, CH)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Canon Connect")
+            .setContentTitle("Camera Connect")
             .setContentText(i?.getStringExtra("text") ?: "Đang tải…")
             .setProgress(max, cur, max == 0)
             .setOngoing(true)

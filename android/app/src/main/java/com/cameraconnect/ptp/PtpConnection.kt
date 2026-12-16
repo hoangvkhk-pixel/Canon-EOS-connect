@@ -1,4 +1,4 @@
-package com.canonconnect.ptp
+package com.cameraconnect.ptp
 
 import android.hardware.usb.*
 import java.io.ByteArrayOutputStream
@@ -73,14 +73,32 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
         }
     }
 
-    /** Lists files, delivering them in batches so the UI fills while a big card is still being read. */
+    /**
+     * Lists files, delivering them in batches so the UI fills while a big card is still being read.
+     * Canon/Nikon answer "all objects" in one call; some Sony/Fuji bodies only list a folder at a time,
+     * so we fall back to walking the tree from the root.
+     */
     fun listObjects(onBatch: (List<Ptp.ObjectInfo>) -> Unit) {
-        val handles = Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(-1, 0, 0)))
+        val storages = runCatching { Ptp.parseHandles(transact(Ptp.OP_GET_STORAGE_IDS)) }.getOrDefault(intArrayOf(-1))
         val batch = ArrayList<Ptp.ObjectInfo>()
-        for (h in handles) {
-            val info = Ptp.parseObjectInfo(h, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(h)))
-            if (!info.isFolder) batch.add(info)
+        fun emit(info: Ptp.ObjectInfo) {
+            batch.add(info)
             if (batch.size >= 40) { onBatch(batch.toList()); batch.clear() }
+        }
+        fun infoOf(h: Int) = Ptp.parseObjectInfo(h, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(h)))
+        fun walk(storage: Int, parent: Int, depth: Int) {
+            if (depth > 6) return
+            for (h in Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(storage, 0, parent)))) {
+                val i = infoOf(h)
+                if (i.isFolder) walk(storage, h, depth + 1) else emit(i)
+            }
+        }
+        for (st in storages.ifEmpty { intArrayOf(-1) }) {
+            val flat = runCatching { Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(st, 0, 0))) }
+                .getOrDefault(IntArray(0))
+            if (flat.isNotEmpty()) {
+                for (h in flat) { val i = infoOf(h); if (!i.isFolder) emit(i) }
+            } else runCatching { walk(st, -1, 0) } // root = 0xFFFFFFFF
         }
         if (batch.isNotEmpty()) onBatch(batch.toList())
     }

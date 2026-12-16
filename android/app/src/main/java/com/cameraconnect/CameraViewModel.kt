@@ -1,4 +1,4 @@
-package com.canonconnect
+package com.cameraconnect
 
 import android.app.Application
 import android.app.PendingIntent
@@ -15,8 +15,8 @@ import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.canonconnect.ptp.Ptp
-import com.canonconnect.ptp.PtpConnection
+import com.cameraconnect.ptp.Ptp
+import com.cameraconnect.ptp.PtpConnection
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,8 +24,8 @@ import java.io.OutputStream
 
 enum class Filter(val label: String) { ALL("Tất cả"), PHOTO("Ảnh"), RAW("RAW"), VIDEO("Video") }
 
-private val RAW_EXT = setOf("cr2", "cr3", "crw", "dng")
-private val VIDEO_EXT = setOf("mov", "mp4", "mxf", "avi")
+private val RAW_EXT = setOf("cr2", "cr3", "crw", "nef", "nrw", "arw", "sr2", "srf", "raf", "rw2", "orf", "dng")
+private val VIDEO_EXT = setOf("mov", "mp4", "mxf", "avi", "mts", "m2ts", "mpg")
 fun Ptp.ObjectInfo.matches(f: Filter) = when (f) {
     Filter.ALL -> true
     Filter.RAW -> ext in RAW_EXT
@@ -41,7 +41,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var device: UsbDevice? = null
     private var job: Job? = null
 
-    var status by mutableStateOf("Cắm máy ảnh Canon bằng cáp USB-C")
+    var status by mutableStateOf("Cắm máy ảnh (Canon, Nikon, Sony, Fujifilm) bằng cáp USB-C")
         private set
     var objects by mutableStateOf<List<Ptp.ObjectInfo>>(emptyList()); private set
     var filter by mutableStateOf(Filter.ALL)
@@ -55,7 +55,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val visible get() = objects.filter { it.matches(filter) }
     val selectedBytes get() = objects.filter { it.handle in selected }.sumOf { it.size }
 
-    private val permAction = "com.canonconnect.USB_PERMISSION"
+    private val permAction = "com.cameraconnect.USB_PERMISSION"
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val dev: UsbDevice? = if (Build.VERSION.SDK_INT >= 33)
@@ -98,7 +98,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                         objects = (objects + batch).sortedByDescending { it.captureDate }
                         status = "Đang đọc thẻ nhớ… ${objects.size} tệp"
                     }
-                    status = "${dev.productName ?: "Camera"}: ${objects.size} tệp"
+                    status = "${Brand.of(dev).label} ${dev.productName ?: ""}: ${objects.size} tệp".replace("  ", " ")
                 } catch (e: Exception) { status = "Lỗi: ${e.message}" }
                 finally { loading = false }
             }
@@ -168,7 +168,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     ctx.startService(Intent(ctx, DownloadService::class.java)
                         .putExtra("max", items.size).putExtra("cur", idx + 1).putExtra("text", "Đã tải ${idx + 1}/${items.size}"))
                 }
-                status = "Đã lưu $ok/${items.size} tệp vào Pictures/Canon Connect"
+                status = "Đã lưu $ok/${items.size} tệp vào Pictures/Camera Connect"
             } catch (e: CancellationException) {
                 status = "Đã hủy. Đang kết nối lại camera…"
                 // A half-finished PTP data phase can't be resumed: drop the link and reopen the session.
@@ -191,13 +191,15 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val mime = when (o.ext) {
             "jpg", "jpeg" -> "image/jpeg"; "heic", "hif" -> "image/heic"
             "cr2" -> "image/x-canon-cr2"; "cr3" -> "image/x-canon-cr3"; "crw" -> "image/x-canon-crw"
-            "mp4" -> "video/mp4"; "mov" -> "video/quicktime"
+            "nef", "nrw" -> "image/x-nikon-nef"; "arw", "sr2", "srf" -> "image/x-sony-arw"
+            "raf" -> "image/x-fuji-raf"; "rw2" -> "image/x-panasonic-rw2"; "orf" -> "image/x-olympus-orf"; "dng" -> "image/x-adobe-dng"
+            "mp4" -> "video/mp4"; "mov" -> "video/quicktime"; "avi" -> "video/x-msvideo"; "mts", "m2ts" -> "video/mp2t"
             else -> "application/octet-stream"
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, o.filename)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, (if (video) "Movies" else "Pictures") + "/Canon Connect")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, (if (video) "Movies" else "Pictures") + "/Camera Connect")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val cr = ctx.contentResolver

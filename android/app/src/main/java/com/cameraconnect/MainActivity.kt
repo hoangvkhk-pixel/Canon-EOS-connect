@@ -1,4 +1,4 @@
-package com.canonconnect
+package com.cameraconnect
 
 import android.Manifest
 import android.content.Intent
@@ -52,7 +52,7 @@ private fun Screen(vm: CameraViewModel) {
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(title = { Text("Canon Connect") }, actions = {
+                TopAppBar(title = { Text("Camera Connect") }, actions = {
                     TextButton(onClick = vm::scan) { Text("Quét") }
                     TextButton(onClick = vm::selectVisible, enabled = shown.isNotEmpty()) { Text("Chọn hết") }
                     TextButton(onClick = vm::clearSelection, enabled = vm.selected.isNotEmpty()) { Text("Bỏ chọn") }
@@ -78,6 +78,13 @@ private fun Screen(vm: CameraViewModel) {
             }
         },
     ) { pad ->
+        if (shown.isEmpty() && !vm.loading && vm.objects.isEmpty()) {
+            Column(Modifier.padding(pad).padding(16.dp)) {
+                Text("Cách kết nối", style = MaterialTheme.typography.titleMedium)
+                Text(Brand.helpText, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                Text("Dùng cáp USB-C ↔ USB-C. Nếu máy chỉ có cổng micro/mini USB, dùng cáp OTG.", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+            }
+        } else
         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.padding(pad), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(shown, key = { it.handle }) { o ->
                 LaunchedEffect(o.handle) { vm.loadThumb(o) }

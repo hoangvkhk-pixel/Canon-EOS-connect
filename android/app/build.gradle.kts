@@ -4,10 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.canonconnect"
+    namespace = "com.cameraconnect"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.canonconnect"
+        applicationId = "com.cameraconnect"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

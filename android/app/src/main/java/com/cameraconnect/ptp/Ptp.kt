@@ -1,4 +1,4 @@
-package com.canonconnect.ptp
+package com.cameraconnect.ptp
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
