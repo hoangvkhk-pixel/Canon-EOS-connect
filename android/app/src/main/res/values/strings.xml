@@ -92,4 +92,5 @@
     <string name="remote_af">AF operation</string>
     <string name="remote_metering">Metering mode</string>
     <string name="remote_burst">Burst length: %1$s s</string>
+    <string name="remote_rejected">The camera did not accept “%1$s”. It may be locked by a switch or setting on the camera.</string>
 </resources>

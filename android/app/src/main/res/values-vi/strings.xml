@@ -91,4 +91,5 @@
     <string name="remote_af">Chế độ lấy nét (AF)</string>
     <string name="remote_metering">Chế độ đo sáng</string>
     <string name="remote_burst">Thời gian bấm giữ: %1$s giây</string>
+    <string name="remote_rejected">Máy ảnh không nhận “%1$s”. Có thể bị khóa bởi công tắc hoặc cài đặt trên máy.</string>
 </resources>

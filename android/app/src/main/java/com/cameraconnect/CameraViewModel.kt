@@ -413,6 +413,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun setProp(code: Int, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             lastSet = code to value
+            remoteStatus = ""
             try {
                 lock.withLock { eos?.set(code, value) }
                 log("SET 0x%X <- 0x%X : OK".format(code, value))
@@ -422,7 +423,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     if (!awaitValue(code, value)) {
                         log("still 0x%X; trying plain SetDevicePropValue".format(eosProps[code] ?: -1))
                         lock.withLock { eos?.setStandard(code, value) }
-                        log(if (awaitValue(code, value)) "plain set worked" else "plain set: no change either")
+                        val worked = awaitValue(code, value)
+                        log(if (worked) "plain set worked" else "plain set: no change either")
+                        if (!worked) remoteStatus = ctx.t(R.string.remote_rejected, Eos.label(code, value))
                     }
                 }
             }

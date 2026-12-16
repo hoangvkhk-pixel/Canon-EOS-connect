@@ -27,3 +27,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.4** — `dist/CameraConnect-3.4-debug.apk`: xóa ảnh/video đã chọn (khỏi thẻ nhớ máy ảnh và/hoặc bản đã lưu trên điện thoại, có hộp thoại xác nhận), zoom bằng hai ngón (1–8 lần), kéo để di chuyển, nhấn đúp để phóng to/thu về.
 - **3.5** — `dist/CameraConnect-3.5-debug.apk`: sửa mã thuộc tính Picture Style (0xD110), thêm kiểu chụp (đơn/liên tiếp/hẹn giờ, có chỉnh thời gian bấm giữ cho chụp liên tiếp), chế độ AF (One Shot/AI Servo/AI Focus), chế độ đo sáng; nhật ký chẩn đoán ghi mọi thay đổi thuộc tính.
 - **3.6** — `dist/CameraConnect-3.6-debug.apk`: sau mỗi lệnh đổi thông số, kiểm tra máy đã đổi chưa; nếu chưa thì yêu cầu máy báo lại và thử lệnh PTP chuẩn; nhật ký ghi thêm các sự kiện lạ.
+- **3.7** — `dist/CameraConnect-3.7-debug.apk`: báo rõ trên màn hình khi máy từ chối một giá trị (ví dụ AI Servo).
