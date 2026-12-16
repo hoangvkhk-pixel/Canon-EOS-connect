@@ -87,4 +87,8 @@
     <string name="del_done">Đã xóa: %1$d trên máy ảnh, %2$d trên điện thoại</string>
     <string name="del_failed">%1$d tệp không xóa được (có thể đang được bảo vệ)</string>
     <string name="del_no_camera">Máy ảnh này không cho xóa qua USB</string>
+    <string name="remote_drive">Kiểu chụp (đơn / liên tiếp / hẹn giờ)</string>
+    <string name="remote_af">Chế độ lấy nét (AF)</string>
+    <string name="remote_metering">Chế độ đo sáng</string>
+    <string name="remote_burst">Thời gian bấm giữ: %1$s giây</string>
 </resources>

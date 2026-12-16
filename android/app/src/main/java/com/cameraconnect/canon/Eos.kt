@@ -24,14 +24,18 @@ object Eos {
     const val P_AEMODE = 0xD105
     const val P_WB = 0xD109
     const val P_COLORTEMP = 0xD10A          // Kelvin, used when WB = "Color temp." (9)
-    const val P_STYLE = 0xD150              // Picture Style selection (presets only)
+    const val P_DRIVE = 0xD106              // single / continuous / self-timer
+    const val P_METERING = 0xD107
+    const val P_AF = 0xD108                 // One Shot / AI Servo / AI Focus
+    const val P_STYLE = 0xD110              // Picture Style selection. (0xD150..0xD158 are the per-style parameter blocks, not the choice.)
+    val CONTINUOUS = setOf(1, 4, 5, 7)
 
     const val EV_PROP_CHANGED = 0xC189
     const val EV_AVAIL_CHANGED = 0xC18A
     const val EV_OBJECT_ADDED = 0xC181
     const val EV_OBJECT_ADDED_EX = 0xC1A7
 
-    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP)
+    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP, P_DRIVE, P_METERING, P_AF)
     private fun isStyleCode(v: Int) = v in 0x21..0x2F || v in 0x81..0x8F
 
     /**
@@ -48,6 +52,10 @@ object Eos {
         0x85 to "Faithful", 0x86 to "Monochrome", 0x87 to "Auto", 0x21 to "User Def. 1", 0x22 to "User Def. 2", 0x23 to "User Def. 3")
     val WB = mapOf(0 to "Auto", 1 to "Daylight", 2 to "Cloudy", 3 to "Tungsten", 4 to "Fluorescent", 5 to "Flash",
         6 to "Custom", 8 to "Shade", 9 to "Color temp.", 10 to "PC-1", 11 to "PC-2", 12 to "PC-3", 15 to "Custom 2")
+    val DRIVE = mapOf(0 to "Single", 1 to "Continuous", 2 to "Video", 4 to "High-speed continuous", 5 to "Low-speed continuous",
+        6 to "Silent single", 7 to "Self-timer 10 s + continuous", 0x10 to "Self-timer 10 s", 0x11 to "Self-timer 2 s")
+    val AF = mapOf(0 to "One Shot", 1 to "AI Servo", 2 to "AI Focus", 3 to "Manual")
+    val METERING = mapOf(1 to "Spot", 3 to "Evaluative", 4 to "Partial", 5 to "Center-weighted")
     val AE = mapOf(0 to "P", 1 to "Tv", 2 to "Av", 3 to "M", 4 to "Bulb", 5 to "A-DEP", 6 to "DEP", 7 to "C1", 8 to "C2", 9 to "C3")
 
     private val ISO_STD = listOf(100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000,
@@ -74,6 +82,9 @@ object Eos {
         P_WB -> WB[v] ?: "0x%X".format(v)
         P_STYLE -> STYLES[v] ?: "0x%X".format(v)
         P_COLORTEMP -> "$v K"
+        P_DRIVE -> DRIVE[v] ?: "0x%X".format(v)
+        P_AF -> AF[v] ?: "0x%X".format(v)
+        P_METERING -> METERING[v] ?: "0x%X".format(v)
         P_AEMODE -> AE[v] ?: "0x%X".format(v)
         else -> STYLES[v] ?: "0x%X".format(v)
     }
@@ -139,10 +150,11 @@ class CanonRemote(private val c: PtpConnection, private val ops: Set<Int>) {
         c.transact(Eos.OP_SET_PROP, dataOut = d)
     }
 
-    fun shoot() {
+    /** [holdMs] keeps the shutter pressed that long, so continuous drive modes fire a burst. */
+    fun shoot(holdMs: Long = 0) {
         if (Eos.OP_RELEASE_ON in ops) {
             runCatching { c.transact(Eos.OP_RELEASE_ON, intArrayOf(1)) }   // half press / AF; may fail on manual focus
-            try { c.transact(Eos.OP_RELEASE_ON, intArrayOf(2)) }            // full press
+            try { c.transact(Eos.OP_RELEASE_ON, intArrayOf(2)); if (holdMs > 0) Thread.sleep(holdMs) }  // full press
             finally {
                 runCatching { c.transact(Eos.OP_RELEASE_OFF, intArrayOf(2)) }
                 runCatching { c.transact(Eos.OP_RELEASE_OFF, intArrayOf(1)) }

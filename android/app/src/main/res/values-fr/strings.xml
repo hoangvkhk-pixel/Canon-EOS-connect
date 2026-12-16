@@ -87,4 +87,8 @@
     <string name="del_done">Supprimé : %1$d sur l\'appareil, %2$d sur le téléphone</string>
     <string name="del_failed">%1$d fichiers n\'ont pas pu être supprimés (protégés ?)</string>
     <string name="del_no_camera">Cet appareil ne permet pas la suppression via USB</string>
+    <string name="remote_drive">Mode d\'entraînement (vue par vue / rafale / retardateur)</string>
+    <string name="remote_af">Mode autofocus</string>
+    <string name="remote_metering">Mode de mesure</string>
+    <string name="remote_burst">Durée de la rafale : %1$s s</string>
 </resources>

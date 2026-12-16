@@ -87,4 +87,8 @@
     <string name="del_done">Удалено: %1$d с камеры, %2$d с телефона</string>
     <string name="del_failed">Не удалось удалить: %1$d (защищены?)</string>
     <string name="del_no_camera">Эта камера не позволяет удалять файлы по USB</string>
+    <string name="remote_drive">Режим протяжки (кадр / серия / автоспуск)</string>
+    <string name="remote_af">Режим автофокуса</string>
+    <string name="remote_metering">Режим замера</string>
+    <string name="remote_burst">Длительность серии: %1$s с</string>
 </resources>

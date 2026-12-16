@@ -139,9 +139,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var remoteOpen by mutableStateOf(false); private set
     var remoteStatus by mutableStateOf(""); private set
     var shooting by mutableStateOf(false); private set
+    var burstSeconds by mutableFloatStateOf(1f)
     val remoteLog = mutableStateListOf<String>()
     private var lastSet: Pair<Int, Int>? = null
-    private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 30) remoteLog.removeAt(0) }
+    private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 60) remoteLog.removeAt(0) }
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()
     private var eos: CanonRemote? = null
@@ -388,7 +389,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     val events = lock.withLock { eos!!.poll() }
                     for (e in events) when (e) {
                         is Eos.Event.Prop -> {
+                            val old = eosProps[e.code]
                             if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
+                            else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value))  // lets a body-side change be traced to its property
                             eosProps[e.code] = e.value
                         }
                         is Eos.Event.Avail -> eosAvail[e.code] = e.values
@@ -417,7 +420,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (shooting) return
         shooting = true
         viewModelScope.launch(Dispatchers.IO) {
-            try { lock.withLock { eos?.shoot() }; remoteStatus = ctx.t(R.string.remote_shot_ok) }
+            val hold = if (eosProps[Eos.P_DRIVE] in Eos.CONTINUOUS) (burstSeconds * 1000).toLong() else 0L
+            try { lock.withLock { eos?.shoot(hold) }; remoteStatus = ctx.t(R.string.remote_shot_ok) }
             catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
             finally { shooting = false }
         }

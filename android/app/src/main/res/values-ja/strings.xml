@@ -87,4 +87,8 @@
     <string name="del_done">削除しました：カメラ%1$d件、スマートフォン%2$d件</string>
     <string name="del_failed">%1$d件を削除できませんでした（プロテクト？）</string>
     <string name="del_no_camera">このカメラはUSB経由での削除に対応していません</string>
+    <string name="remote_drive">ドライブモード（単写／連写／セルフタイマー）</string>
+    <string name="remote_af">AF動作</string>
+    <string name="remote_metering">測光モード</string>
+    <string name="remote_burst">連写時間：%1$s秒</string>
 </resources>

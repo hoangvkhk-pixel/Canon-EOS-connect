@@ -229,6 +229,13 @@ private fun RemoteDialog(vm: CameraViewModel) {
                 PropRow(stringResource(R.string.remote_wb), Eos.P_WB, vm)
                 ColorTempRow(vm)
                 StyleSection(vm)
+                PropRow(stringResource(R.string.remote_drive), Eos.P_DRIVE, vm, listOf(0, 1, 4, 5, 0x10, 0x11))
+                if (vm.eosProps[Eos.P_DRIVE] in Eos.CONTINUOUS) {
+                    Text(stringResource(R.string.remote_burst, "%.1f".format(vm.burstSeconds)))
+                    Slider(vm.burstSeconds, { vm.burstSeconds = (it * 2).roundToInt() / 2f }, valueRange = 0.5f..5f, steps = 8)
+                }
+                PropRow(stringResource(R.string.remote_af), Eos.P_AF, vm, listOf(0, 1, 2))
+                PropRow(stringResource(R.string.remote_metering), Eos.P_METERING, vm, listOf(1, 3, 4, 5))
                 Spacer(Modifier.height(8.dp))
                 Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
                     Text(stringResource(R.string.remote_shoot), style = MaterialTheme.typography.titleLarge)

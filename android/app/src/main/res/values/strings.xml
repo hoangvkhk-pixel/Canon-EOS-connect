@@ -88,4 +88,8 @@
     <string name="del_done">Deleted: %1$d from the camera, %2$d from the phone</string>
     <string name="del_failed">%1$d could not be deleted (protected?)</string>
     <string name="del_no_camera">This camera does not allow deleting over USB</string>
+    <string name="remote_drive">Drive mode (single / continuous / self-timer)</string>
+    <string name="remote_af">AF operation</string>
+    <string name="remote_metering">Metering mode</string>
+    <string name="remote_burst">Burst length: %1$s s</string>
 </resources>

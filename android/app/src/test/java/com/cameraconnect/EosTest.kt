@@ -46,4 +46,10 @@ class EosTest {
         assertEquals(0xD1AB, Eos.detectStyleProp(avail))
         assertEquals(Eos.P_STYLE, Eos.detectStyleProp(mapOf(Eos.P_ISO to listOf(0x48, 0x50, 0x80, 0x88))))
     }
+
+    @Test fun driveAfMeteringLabels() {
+        assertEquals("Single", Eos.label(Eos.P_DRIVE, 0)); assertEquals("Self-timer 2 s", Eos.label(Eos.P_DRIVE, 0x11))
+        assertEquals("AI Servo", Eos.label(Eos.P_AF, 1)); assertEquals("Evaluative", Eos.label(Eos.P_METERING, 3))
+        assertEquals(0xD110, Eos.P_STYLE)
+    }
 }

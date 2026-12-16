@@ -87,4 +87,8 @@
     <string name="del_done">Gelöscht: %1$d von der Kamera, %2$d vom Telefon</string>
     <string name="del_failed">%1$d Dateien konnten nicht gelöscht werden (geschützt?)</string>
     <string name="del_no_camera">Diese Kamera erlaubt kein Löschen über USB</string>
+    <string name="remote_drive">Betriebsart (Einzel / Serie / Selbstauslöser)</string>
+    <string name="remote_af">AF-Betriebsart</string>
+    <string name="remote_metering">Messmethode</string>
+    <string name="remote_burst">Serienbild-Dauer: %1$s s</string>
 </resources>
