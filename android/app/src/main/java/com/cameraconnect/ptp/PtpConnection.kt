@@ -73,34 +73,39 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
         }
     }
 
+    fun deviceInfo() = Ptp.parseDeviceInfo(transact(Ptp.OP_GET_DEVICE_INFO))
+    fun objectInfo(h: Int) = Ptp.parseObjectInfo(h, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(h)))
+
     /**
-     * Lists files, delivering them in batches so the UI fills while a big card is still being read.
-     * Canon/Nikon answer "all objects" in one call; some Sony/Fuji bodies only list a folder at a time,
-     * so we fall back to walking the tree from the root.
+     * Incremental listing: handles are cheap (one call), per-object info is not. Anything in [known]
+     * (from the on-disk cache) is reused; only unseen handles are queried, and [onNew] gets them in batches.
+     * Falls back to walking folders for bodies (some Sony/Fuji) that don't answer "all objects".
+     * Returns every file currently on the camera.
      */
-    fun listObjects(onBatch: (List<Ptp.ObjectInfo>) -> Unit) {
+    fun sync(known: Map<Int, Ptp.ObjectInfo>, onNew: (List<Ptp.ObjectInfo>) -> Unit): List<Ptp.ObjectInfo> {
         val storages = runCatching { Ptp.parseHandles(transact(Ptp.OP_GET_STORAGE_IDS)) }.getOrDefault(intArrayOf(-1))
+        val all = ArrayList<Ptp.ObjectInfo>()
         val batch = ArrayList<Ptp.ObjectInfo>()
-        fun emit(info: Ptp.ObjectInfo) {
-            batch.add(info)
-            if (batch.size >= 40) { onBatch(batch.toList()); batch.clear() }
+        fun take(h: Int, walk: ((Ptp.ObjectInfo) -> Unit)? = null) {
+            val k = known[h]
+            if (k != null) { all.add(k); return }
+            val i = objectInfo(h)
+            if (i.isFolder) { walk?.invoke(i); return }
+            all.add(i); batch.add(i)
+            if (batch.size >= 40) { onNew(batch.toList()); batch.clear() }
         }
-        fun infoOf(h: Int) = Ptp.parseObjectInfo(h, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(h)))
         fun walk(storage: Int, parent: Int, depth: Int) {
             if (depth > 6) return
-            for (h in Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(storage, 0, parent)))) {
-                val i = infoOf(h)
-                if (i.isFolder) walk(storage, h, depth + 1) else emit(i)
-            }
+            for (h in Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(storage, 0, parent))))
+                take(h) { f -> walk(storage, f.handle, depth + 1) }
         }
         for (st in storages.ifEmpty { intArrayOf(-1) }) {
             val flat = runCatching { Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(st, 0, 0))) }
                 .getOrDefault(IntArray(0))
-            if (flat.isNotEmpty()) {
-                for (h in flat) { val i = infoOf(h); if (!i.isFolder) emit(i) }
-            } else runCatching { walk(st, -1, 0) } // root = 0xFFFFFFFF
+            if (flat.isNotEmpty()) flat.forEach { take(it) } else runCatching { walk(st, -1, 0) } // root = 0xFFFFFFFF
         }
-        if (batch.isNotEmpty()) onBatch(batch.toList())
+        if (batch.isNotEmpty()) onNew(batch.toList())
+        return all
     }
 
     fun thumbnail(handle: Int): ByteArray = transact(Ptp.OP_GET_THUMB, intArrayOf(handle))

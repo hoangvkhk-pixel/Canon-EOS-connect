@@ -54,6 +54,11 @@ object Ptp {
         val thumbSize: Long, val width: Int, val height: Int, val parent: Int,
         val filename: String, val captureDate: String,
     ) {
+        /** Stable identity across sessions (handles can be renumbered): name + size + capture time. */
+        val uid: String by lazy {
+            java.security.MessageDigest.getInstance("SHA-1").digest("$filename|$size|$captureDate".toByteArray())
+                .joinToString("") { "%02x".format(it) }.take(20)
+        }
         val isFolder get() = format == FORMAT_ASSOCIATION
         val ext get() = filename.substringAfterLast('.', "").lowercase()
     }
@@ -75,4 +80,14 @@ object Ptp {
         val date = b.getPtpString()
         return ObjectInfo(handle, storage, format, size, thumbSize, w, h, parent, name, date)
     }
+
+    data class DeviceInfo(val manufacturer: String, val model: String, val serial: String)
+
+    fun parseDeviceInfo(data: ByteArray): DeviceInfo = try {
+        val b = wrap(data)
+        b.short; b.int; b.short; b.getPtpString(); b.short       // version, vendor ext id/ver/desc, functional mode
+        repeat(5) { val n = b.int; b.position(b.position() + n * 2) } // ops, events, props, capture fmts, image fmts
+        val man = b.getPtpString(); val model = b.getPtpString(); b.getPtpString()
+        DeviceInfo(man, model, b.getPtpString())
+    } catch (e: Exception) { DeviceInfo("", "", "") }
 }

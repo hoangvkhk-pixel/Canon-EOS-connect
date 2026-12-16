@@ -45,6 +45,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var objects by mutableStateOf<List<Ptp.ObjectInfo>>(emptyList()); private set
     var filter by mutableStateOf(Filter.ALL)
+    var onlyNew by mutableStateOf(false)
+    var downloaded by mutableStateOf<Set<String>>(emptySet()); private set
+    private var cache: CameraCache? = null
     val thumbs = mutableStateMapOf<Int, Bitmap>()
     val selected = mutableStateListOf<Int>()
     var loading by mutableStateOf(false); private set
@@ -52,7 +55,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var progress by mutableFloatStateOf(0f); private set   // 0..1 across the whole batch
     private var anchor: Int? = null
 
-    val visible get() = objects.filter { it.matches(filter) }
+    val visible get() = objects.filter { it.matches(filter) && (!onlyNew || it.uid !in downloaded) }
+    val newCount get() = objects.count { it.uid !in downloaded }
     val selectedBytes get() = objects.filter { it.handle in selected }.sumOf { it.size }
 
     private val permAction = "com.cameraconnect.USB_PERMISSION"
@@ -93,12 +97,31 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     conn?.runCatching { abort() }
                     val c = PtpConnection(usb, dev).also { it.open() }
                     conn = c
-                    objects = emptyList()
-                    c.listObjects { batch ->
-                        objects = (objects + batch).sortedByDescending { it.captureDate }
-                        status = "Đang đọc thẻ nhớ… ${objects.size} tệp"
+                    val info = c.deviceInfo()
+                    val cc = CameraCache(ctx, "${dev.vendorId}-${info.serial.ifBlank { info.model.ifBlank { dev.productId.toString() } }}")
+                    cache = cc
+                    downloaded = cc.loadDownloaded()
+
+                    // 1) show last session's list immediately, if it still matches the card
+                    var known = cc.loadIndex().associateBy { it.handle }
+                    if (known.isNotEmpty()) {
+                        val probe = known.values.sortedByDescending { it.handle }.take(3)
+                        val valid = runCatching {
+                            probe.all { p -> c.objectInfo(p.handle).let { it.filename == p.filename && it.size == p.size } }
+                        }.getOrDefault(false)
+                        if (valid) { objects = known.values.sortedByDescending { it.captureDate }; status = "Đã nạp ${known.size} tệp từ bộ nhớ đệm, đang tìm ảnh mới…" }
+                        else known = emptyMap() // card was swapped/formatted: handles no longer mean the same files
                     }
-                    status = "${Brand.of(dev).label} ${dev.productName ?: ""}: ${objects.size} tệp".replace("  ", " ")
+                    if (known.isEmpty()) objects = emptyList()
+
+                    // 2) ask the camera only about what the cache doesn't know
+                    val all = c.sync(known) { batch ->
+                        objects = (objects + batch).sortedByDescending { it.captureDate }
+                        status = "Đang đọc ảnh mới… ${objects.size} tệp"
+                    }
+                    objects = all.sortedByDescending { it.captureDate }
+                    cc.saveIndex(all)
+                    status = "${Brand.of(dev).label} ${dev.productName ?: ""}: ${all.size} tệp · $newCount chưa tải".replace("  ", " ")
                 } catch (e: Exception) { status = "Lỗi: ${e.message}" }
                 finally { loading = false }
             }
@@ -108,16 +131,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() {
         job?.cancel()
         runCatching { conn?.abort() }; conn = null; device = null
-        objects = emptyList(); thumbs.clear(); selected.clear()
+        objects = emptyList(); thumbs.clear(); selected.clear(); cache = null
         status = "Đã ngắt kết nối"
     }
 
     fun loadThumb(o: Ptp.ObjectInfo) {
         if (thumbs.containsKey(o.handle) || o.thumbSize == 0L) return
         viewModelScope.launch(Dispatchers.IO) {
+            cache?.readThumb(o)?.let { thumbs[o.handle] = it; return@launch } // no USB needed
             lock.withLock {
                 if (thumbs.containsKey(o.handle)) return@withLock
                 val bytes = runCatching { conn?.thumbnail(o.handle) }.getOrNull() ?: return@withLock
+                runCatching { cache?.writeThumb(o, bytes) }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { thumbs[o.handle] = it }
             }
         }
@@ -133,6 +158,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         v.subList(minOf(a, b), maxOf(a, b) + 1).forEach { if (it !in selected) selected.add(it) }
         anchor = h
     }
+    fun selectNew() { visible.forEach { if (it.uid !in downloaded && it.handle !in selected) selected.add(it.handle) } }
     fun selectVisible() { visible.forEach { if (it.handle !in selected) selected.add(it.handle) } }
     fun clearSelection() { selected.clear(); anchor = null }
 
@@ -162,7 +188,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                                 status = "Tải ${idx + 1}/${items.size}: ${o.filename} · %.1f MB/s".format(mbs)
                             }
                         }
-                        ok++; selected.remove(o.handle)
+                        ok++; selected.remove(o.handle); downloaded = downloaded + o.uid; cache?.markDownloaded(o.uid)
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { status = "Lỗi ${o.filename}: ${e.message}" }
                     ctx.startService(Intent(ctx, DownloadService::class.java)

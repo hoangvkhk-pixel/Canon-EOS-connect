@@ -12,6 +12,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -54,13 +56,15 @@ private fun Screen(vm: CameraViewModel) {
             Column {
                 TopAppBar(title = { Text("Camera Connect") }, actions = {
                     TextButton(onClick = vm::scan) { Text("Quét") }
-                    TextButton(onClick = vm::selectVisible, enabled = shown.isNotEmpty()) { Text("Chọn hết") }
-                    TextButton(onClick = vm::clearSelection, enabled = vm.selected.isNotEmpty()) { Text("Bỏ chọn") }
                 })
-                Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Filter.values().forEach { f ->
-                        FilterChip(vm.filter == f, { vm.filter = f }, { Text(f.label) })
-                    }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Filter.values().forEach { f -> FilterChip(vm.filter == f, { vm.filter = f }, { Text(f.label) }) }
+                    FilterChip(vm.onlyNew, { vm.onlyNew = !vm.onlyNew }, { Text("Chưa tải (${vm.newCount})") })
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(vm::selectNew, enabled = shown.isNotEmpty()) { Text("Chọn ảnh mới") }
+                    TextButton(vm::selectVisible, enabled = shown.isNotEmpty()) { Text("Chọn hết") }
+                    TextButton(vm::clearSelection, enabled = vm.selected.isNotEmpty()) { Text("Bỏ chọn") }
                 }
             }
         },
@@ -95,6 +99,8 @@ private fun Screen(vm: CameraViewModel) {
                         Image(it.asImageBitmap(), o.filename, Modifier.fillMaxSize().alpha(if (sel) 0.5f else 1f), contentScale = ContentScale.Crop)
                     } ?: Text(o.filename, Modifier.align(Alignment.Center), style = MaterialTheme.typography.labelSmall)
                     if (sel) Checkbox(true, null, Modifier.align(Alignment.TopEnd))
+                    else if (o.uid in vm.downloaded) Text("✓ đã tải", Modifier.align(Alignment.TopEnd).background(Color(0xCC36618E)).padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.labelSmall, color = Color.White)
                     Text("${o.ext.uppercase()} · ${mb(o.size)}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
