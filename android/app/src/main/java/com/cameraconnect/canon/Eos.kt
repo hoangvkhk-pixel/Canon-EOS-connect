@@ -31,6 +31,17 @@ object Eos {
     const val EV_OBJECT_ADDED = 0xC181
     const val EV_OBJECT_ADDED_EX = 0xC1A7
 
+    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP)
+    private fun isStyleCode(v: Int) = v in 0x21..0x2F || v in 0x81..0x8F
+
+    /**
+     * Which property carries the Picture Style on this body? Bodies differ, so look for the one whose choices
+     * are all style codes; fall back to the documented 0xD150.
+     */
+    fun detectStyleProp(avail: Map<Int, List<Int>>): Int =
+        avail.filter { (k, v) -> k !in KNOWN_PROPS && v.size >= 3 && v.all(::isStyleCode) }
+            .maxByOrNull { it.value.size }?.key ?: P_STYLE
+
     fun supported(ops: Set<Int>) = OP_SET_REMOTE_MODE in ops && OP_GET_EVENT in ops && OP_SET_PROP in ops
 
     val STYLES = linkedMapOf(0x81 to "Standard", 0x82 to "Portrait", 0x83 to "Landscape", 0x84 to "Neutral",
@@ -64,7 +75,7 @@ object Eos {
         P_STYLE -> STYLES[v] ?: "0x%X".format(v)
         P_COLORTEMP -> "$v K"
         P_AEMODE -> AE[v] ?: "0x%X".format(v)
-        else -> "0x%X".format(v)
+        else -> STYLES[v] ?: "0x%X".format(v)
     }
 
     /** Menu order for a property's choices: smallest to largest as the camera shows them. */

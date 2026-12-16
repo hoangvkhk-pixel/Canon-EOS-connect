@@ -74,4 +74,6 @@
     <string name="remote_ct">Цветовая температура</string>
     <string name="remote_ct_hint">Выберите «Color temp.» в балансе белого, чтобы задать Кельвины</string>
     <string name="remote_mode_hint">Режим выбирается диском на корпусе камеры</string>
+    <string name="remote_diag">Диагностика</string>
+    <string name="remote_copy">Копировать</string>
 </resources>

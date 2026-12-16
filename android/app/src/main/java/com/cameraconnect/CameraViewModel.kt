@@ -90,6 +90,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var remoteOpen by mutableStateOf(false); private set
     var remoteStatus by mutableStateOf(""); private set
     var shooting by mutableStateOf(false); private set
+    val remoteLog = mutableStateListOf<String>()
+    private var lastSet: Pair<Int, Int>? = null
+    private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 30) remoteLog.removeAt(0) }
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()
     private var eos: CanonRemote? = null
@@ -327,7 +330,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRemote() {
         val c = conn ?: return
-        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear()
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 lock.withLock { eos = CanonRemote(c, deviceOps).also { it.enter() } }
@@ -335,7 +338,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 while (isActive) {
                     val events = lock.withLock { eos!!.poll() }
                     for (e in events) when (e) {
-                        is Eos.Event.Prop -> eosProps[e.code] = e.value
+                        is Eos.Event.Prop -> {
+                            if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
+                            eosProps[e.code] = e.value
+                        }
                         is Eos.Event.Avail -> eosAvail[e.code] = e.values
                         is Eos.Event.Added -> refreshAfterShot()
                     }
@@ -352,8 +358,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setProp(code: Int, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            try { lock.withLock { eos?.set(code, value) } }
-            catch (e: Exception) { remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
+            lastSet = code to value
+            try { lock.withLock { eos?.set(code, value) }; log("SET 0x%X <- 0x%X : OK".format(code, value)) }
+            catch (e: Exception) { log("SET 0x%X <- 0x%X : %s".format(code, value, e.message)); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
         }
     }
 

@@ -40,4 +40,10 @@ class EosTest {
         assertEquals(listOf(0xD8, 0xFD, 0, 3, 0x28), Eos.sorted(Eos.P_EXPCOMP, ev.values))
         assertEquals("-5.0 EV", Eos.label(Eos.P_EXPCOMP, 0xD8))
     }
+
+    @Test fun detectsStylePropByItsChoices() {
+        val avail = mapOf(Eos.P_SHUTTER to listOf(0x80, 0x83, 0x85, 0x23, 0x20), 0xD1AB to listOf(0x81, 0x82, 0x83, 0x21, 0x22))
+        assertEquals(0xD1AB, Eos.detectStyleProp(avail))
+        assertEquals(Eos.P_STYLE, Eos.detectStyleProp(mapOf(Eos.P_ISO to listOf(0x48, 0x50, 0x80, 0x88))))
+    }
 }

@@ -74,4 +74,6 @@
     <string name="remote_ct">Nhiệt độ màu</string>
     <string name="remote_ct_hint">Chọn “Color temp.” ở Cân bằng trắng để chỉnh theo Kelvin</string>
     <string name="remote_mode_hint">Chế độ chụp đổi bằng nút xoay trên thân máy</string>
+    <string name="remote_diag">Chẩn đoán</string>
+    <string name="remote_copy">Sao chép</string>
 </resources>

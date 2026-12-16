@@ -74,4 +74,6 @@
     <string name="remote_ct">色温度</string>
     <string name="remote_ct_hint">ケルビンを設定するには、ホワイトバランスで「Color temp.」を選択してください</string>
     <string name="remote_mode_hint">モードはカメラ本体のダイヤルで切り替えます</string>
+    <string name="remote_diag">診断</string>
+    <string name="remote_copy">コピー</string>
 </resources>

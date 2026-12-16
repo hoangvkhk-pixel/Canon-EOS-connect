@@ -74,4 +74,6 @@
     <string name="remote_ct">Temperatura de color</string>
     <string name="remote_ct_hint">Elija «Color temp.» en el balance de blancos para ajustar los Kelvin</string>
     <string name="remote_mode_hint">El modo se cambia con el dial del cuerpo de la cámara</string>
+    <string name="remote_diag">Diagnóstico</string>
+    <string name="remote_copy">Copiar</string>
 </resources>

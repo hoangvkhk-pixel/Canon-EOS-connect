@@ -74,4 +74,6 @@
     <string name="remote_ct">Farbtemperatur</string>
     <string name="remote_ct_hint">Im Weißabgleich „Color temp.“ wählen, um Kelvin einzustellen</string>
     <string name="remote_mode_hint">Der Modus wird am Wählrad der Kamera eingestellt</string>
+    <string name="remote_diag">Diagnose</string>
+    <string name="remote_copy">Kopieren</string>
 </resources>

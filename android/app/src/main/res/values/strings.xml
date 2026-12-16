@@ -75,4 +75,6 @@
     <string name="remote_ct">Color temperature</string>
     <string name="remote_ct_hint">Choose “Color temp.” in White balance to set Kelvin</string>
     <string name="remote_mode_hint">Mode is set by the dial on the camera body</string>
+    <string name="remote_diag">Diagnostics</string>
+    <string name="remote_copy">Copy</string>
 </resources>

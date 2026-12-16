@@ -74,4 +74,6 @@
     <string name="remote_ct">Température de couleur</string>
     <string name="remote_ct_hint">Choisissez « Color temp. » dans la balance des blancs pour régler les Kelvin</string>
     <string name="remote_mode_hint">Le mode se règle avec la molette de l\'appareil</string>
+    <string name="remote_diag">Diagnostic</string>
+    <string name="remote_copy">Copier</string>
 </resources>

@@ -36,6 +36,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.cameraconnect.canon.Eos
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -220,6 +223,7 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     Text(stringResource(R.string.remote_shoot), style = MaterialTheme.typography.titleLarge)
                 }
                 if (vm.remoteStatus.isNotEmpty()) Text(vm.remoteStatus, style = MaterialTheme.typography.bodyMedium)
+                DiagSection(vm)
                 Text(stringResource(R.string.remote_note), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -313,16 +317,38 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StyleSection(vm: CameraViewModel) {
-    val cur = vm.eosProps[Eos.P_STYLE]
-    val reported = vm.eosAvail[Eos.P_STYLE]?.takeIf { it.isNotEmpty() }?.distinct()
+    val code0 = Eos.detectStyleProp(vm.eosAvail)
+    val cur = vm.eosProps[code0]
+    val reported = vm.eosAvail[code0]?.takeIf { it.isNotEmpty() }?.distinct()
     val known = Eos.STYLES.keys.toList()
     val ordered = if (reported == null) known else known.filter { it in reported } + reported.filter { it !in known }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.remote_style), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (ordered + listOfNotNull(cur).filter { it !in ordered }).forEach { code ->
-                FilterChip(cur == code, { vm.setProp(Eos.P_STYLE, code) }, { Text(Eos.label(Eos.P_STYLE, code)) })
+                FilterChip(cur == code, { vm.setProp(code0, code) }, { Text(Eos.label(Eos.P_STYLE, code)) })
             }
         }
+    }
+}
+
+/** What the camera actually reports, so odd behaviour can be diagnosed from a screenshot. */
+@Composable
+private fun DiagSection(vm: CameraViewModel) {
+    var open by remember { mutableStateOf(false) }
+    val clip = LocalClipboardManager.current
+    TextButton({ open = !open }) { Text(stringResource(R.string.remote_diag) + if (open) " ▴" else " ▾") }
+    if (open) {
+        val text = buildString {
+            append("style prop = 0x%X\n".format(Eos.detectStyleProp(vm.eosAvail)))
+            (vm.eosProps.keys + vm.eosAvail.keys).toSortedSet().forEach { c ->
+                append("0x%X = %s".format(c, vm.eosProps[c]?.let { "0x%X".format(it) } ?: "-"))
+                vm.eosAvail[c]?.let { l -> append("  [" + l.joinToString(",") { "%X".format(it) } + "]") }
+                append("\n")
+            }
+            append("--- log\n"); vm.remoteLog.forEach { append(it).append("\n") }
+        }
+        Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+        OutlinedButton({ clip.setText(AnnotatedString(text)) }) { Text(stringResource(R.string.remote_copy)) }
     }
 }
