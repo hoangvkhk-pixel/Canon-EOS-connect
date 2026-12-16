@@ -1,0 +1,14 @@
+# Generate the Xcode project with:  brew install xcodegen && xcodegen
+name: CanonConnect
+options: { bundleIdPrefix: com.canonconnect, deploymentTarget: { macOS: "13.0" } }
+targets:
+  CanonConnect:
+    type: application
+    platform: macOS
+    sources: [CanonConnect]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canonconnect.mac
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: CanonConnect/CanonConnect.entitlements
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
