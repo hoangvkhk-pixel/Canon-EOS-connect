@@ -27,7 +27,7 @@ class EosTest {
         b.putShort(0x48); b.putShort(0x50); b.putShort(0x60); b.putShort(0)       // 3 UINT16 values (+pad)
         b.putInt(8); b.putInt(0)
         val ev = Eos.parseEvents(b.array())
-        assertEquals(Eos.Event.Prop(Eos.P_ISO, 0x60), ev[0])
+        (ev[0] as Eos.Event.Prop).let { assertEquals(Eos.P_ISO, it.code); assertEquals(0x60, it.value) }
         assertEquals(Eos.Event.Avail(Eos.P_ISO, listOf(0x48, 0x50, 0x60)), ev[1]); assertEquals(2, ev.size)
     }
 

@@ -143,6 +143,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val remoteLog = mutableStateListOf<String>()
     private var lastSet: Pair<Int, Int>? = null
     private val otherSeen = HashMap<Pair<Int, String>, Int>()
+    private val rawSeen = HashMap<Int, String>()
     fun clearLog() { remoteLog.clear() }
     /** Lets the user mark in the diagnostics log what they are about to do on the camera body. */
     fun logNote(t: String) { if (t.isNotBlank()) log(">>> " + t.trim()) }
@@ -388,9 +389,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 val old = eosProps[e.code]
                 if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
                 else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value))  // traces a body-side change to its property
+                // Long structured values (focus info, AF points…) can change beyond their first 4 bytes: log those too.
+                if (e.raw.length > 8 && rawSeen.put(e.code, e.raw).let { it != null && it != e.raw } && old == e.value)
+                    log("changed(detail) 0x%X: %s".format(e.code, e.raw.take(48)))
                 eosProps[e.code] = e.value
             }
-            is Eos.Event.Avail -> eosAvail[e.code] = e.values
+            is Eos.Event.Avail -> {
+                val prev = eosAvail[e.code]
+                if (prev != null && prev != e.values) log("choices 0x%X now [%s]".format(e.code, e.values.joinToString(",") { "%X".format(it) }.take(60)))
+                eosAvail[e.code] = e.values
+            }
             is Eos.Event.Added -> refreshAfterShot()
             is Eos.Event.Other -> { val n = otherSeen.merge(e.type to e.hex, 1, Int::plus) ?: 1; if (n <= 2) log("event 0x%X %s".format(e.type, e.hex)) }
         }
@@ -398,7 +406,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRemote() {
         val c = conn ?: return
-        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear()
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear(); rawSeen.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             var restarts = 0
             try {

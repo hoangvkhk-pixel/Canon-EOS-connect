@@ -33,3 +33,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.10** — `dist/CameraConnect-3.10-debug.apk`: sửa nhấn đúp để về vừa khung khi đang zoom (gộp xử lý chạm/bóp/kéo); thêm mục "Vùng AF (thử nghiệm)" cho EOS-1D X.
 - **3.11** — `dist/CameraConnect-3.11-debug.apk`: mục Chẩn đoán có nút xóa nhật ký và ô ghi chú để đánh dấu thao tác trên máy ảnh.
 - **3.12** — `dist/CameraConnect-3.12-debug.apk`: chọn chế độ chụp P/Tv/Av/M/Bulb/C1 từ app (qua thuộc tính 0xD138 trên EOS-1D X); bỏ mục "Vùng AF (thử nghiệm)" vì nhận nhầm.
+- **3.13** — `dist/CameraConnect-3.13-debug.apk`: nhật ký chẩn đoán so cả khối dữ liệu dài của thuộc tính và ghi khi danh sách lựa chọn đổi (để dò vùng AF).

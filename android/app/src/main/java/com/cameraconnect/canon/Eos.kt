@@ -101,7 +101,8 @@ object Eos {
     }
 
     sealed class Event {
-        data class Prop(val code: Int, val value: Int) : Event()
+        /** [raw] = the whole value payload as hex (capped); some properties are long structures, not one number. */
+        data class Prop(val code: Int, val value: Int, val raw: String = "") : Event()
         data class Avail(val code: Int, val values: List<Int>) : Event()
         data class Added(val handle: Int) : Event()
         data class Other(val type: Int, val hex: String) : Event()
@@ -115,7 +116,8 @@ object Eos {
             if (size < 8 || type == 0 || pos + size > data.size) break
             val p = pos + 8
             when (type) {
-                EV_PROP_CHANGED -> if (size >= 16) out += Event.Prop(b.getInt(p), b.getInt(p + 4))
+                EV_PROP_CHANGED -> if (size >= 16) out += Event.Prop(b.getInt(p), b.getInt(p + 4),
+                    (0 until minOf(size - 12, 64)).joinToString("") { "%02X".format(data[p + 4 + it]) })
                 EV_AVAIL_CHANGED -> if (size >= 20) {
                     val code = b.getInt(p); val dt = b.getInt(p + 4); val n = b.getInt(p + 8)
                     // Entry width: trust the record's own size first (the datatype code is not a reliable width).
