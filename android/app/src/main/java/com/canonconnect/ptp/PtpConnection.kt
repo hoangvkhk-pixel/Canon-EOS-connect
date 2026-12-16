@@ -14,7 +14,7 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
     private lateinit var epIn: UsbEndpoint
     private lateinit var epOut: UsbEndpoint
     private var txId = 0
-    private val readBuf = ByteArray(16384)
+    private val readBuf = ByteArray(65536)
 
     fun open() {
         iface = (0 until device.interfaceCount).map(device::getInterface)
@@ -26,8 +26,12 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
         val c = manager.openDevice(device) ?: throw IOException("Cannot open USB device (permission?)")
         if (!c.claimInterface(iface, true)) { c.close(); throw IOException("Cannot claim PTP interface") }
         conn = c
-        transact(Ptp.OP_OPEN_SESSION, intArrayOf(1))
+        try { transact(Ptp.OP_OPEN_SESSION, intArrayOf(1)) }
+        catch (e: PtpException) { if (e.code != 0x201E) throw e } // 0x201E = session already open (after an aborted transfer)
     }
+
+    /** Drop the link without a PTP close; used to cancel a transfer in flight. */
+    fun abort() { conn?.releaseInterface(iface); conn?.close(); conn = null }
 
     /** Runs one PTP transaction. Data-in payload goes to [sink] if given, else is returned. */
     fun transact(op: Int, params: IntArray = IntArray(0), sink: OutputStream? = null): ByteArray {
@@ -38,6 +42,7 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
 
         val out = sink ?: ByteArrayOutputStream()
         var remaining = 0L
+        var unknownLen = false
         while (true) {
             val n = c.bulkTransfer(epIn, readBuf, readBuf.size, 15000)
             if (n < 0) throw IOException("USB read failed")
@@ -54,7 +59,8 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
                         return (out as? ByteArrayOutputStream)?.toByteArray() ?: ByteArray(0)
                     }
                     Ptp.CONTAINER_DATA -> {
-                        remaining = if (len == 0xFFFFFFFFL) Long.MAX_VALUE else len - Ptp.HEADER_SIZE
+                        unknownLen = len == 0xFFFFFFFFL // >4 GB objects (long MOV clips)
+                        remaining = if (unknownLen) Long.MAX_VALUE else len - Ptp.HEADER_SIZE
                         off = Ptp.HEADER_SIZE
                     }
                     else -> continue // event / unknown
@@ -62,15 +68,21 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
             }
             val chunk = minOf((n - off).toLong(), remaining).toInt()
             if (chunk > 0) out.write(readBuf, off, chunk)
-            remaining -= chunk
-            if (remaining == Long.MAX_VALUE - chunk && n < epIn.maxPacketSize) remaining = 0 // unknown-length data ended
+            if (unknownLen) { if (n < epIn.maxPacketSize) { remaining = 0; unknownLen = false } }
+            else remaining -= chunk
         }
     }
 
-    fun listObjects(): List<Ptp.ObjectInfo> {
+    /** Lists files, delivering them in batches so the UI fills while a big card is still being read. */
+    fun listObjects(onBatch: (List<Ptp.ObjectInfo>) -> Unit) {
         val handles = Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(-1, 0, 0)))
-        return handles.map { Ptp.parseObjectInfo(it, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(it))) }
-            .filter { !it.isFolder }
+        val batch = ArrayList<Ptp.ObjectInfo>()
+        for (h in handles) {
+            val info = Ptp.parseObjectInfo(h, transact(Ptp.OP_GET_OBJECT_INFO, intArrayOf(h)))
+            if (!info.isFolder) batch.add(info)
+            if (batch.size >= 40) { onBatch(batch.toList()); batch.clear() }
+        }
+        if (batch.isNotEmpty()) onBatch(batch.toList())
     }
 
     fun thumbnail(handle: Int): ByteArray = transact(Ptp.OP_GET_THUMB, intArrayOf(handle))

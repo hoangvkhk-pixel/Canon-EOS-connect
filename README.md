@@ -14,6 +14,6 @@ Chuyển ảnh/video từ máy ảnh Canon EOS sang **Android** hoặc **macOS**
 
 ## Build
 - Android: mở `android/` bằng Android Studio (sẽ tự tạo Gradle wrapper) → Run.
-- macOS: `brew install xcodegen && cd macos && xcodegen && open CanonConnect.xcodeproj`.
+- macOS: (tạm dừng, ưu tiên Android)
 
 > Trạng thái: bản khởi tạo (MVP), **chưa được build/test trên thiết bị thật**. Mã được viết trong môi trường Linux không có Android SDK/Xcode.

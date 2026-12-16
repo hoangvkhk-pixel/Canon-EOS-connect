@@ -9,8 +9,10 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.canonconnect.ptp.Ptp
@@ -18,18 +20,40 @@ import com.canonconnect.ptp.PtpConnection
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.OutputStream
+
+enum class Filter(val label: String) { ALL("Tất cả"), PHOTO("Ảnh"), RAW("RAW"), VIDEO("Video") }
+
+private val RAW_EXT = setOf("cr2", "cr3", "crw", "dng")
+private val VIDEO_EXT = setOf("mov", "mp4", "mxf", "avi")
+fun Ptp.ObjectInfo.matches(f: Filter) = when (f) {
+    Filter.ALL -> true
+    Filter.RAW -> ext in RAW_EXT
+    Filter.VIDEO -> ext in VIDEO_EXT
+    Filter.PHOTO -> ext !in RAW_EXT && ext !in VIDEO_EXT
+}
 
 class CameraViewModel(app: Application) : AndroidViewModel(app) {
-    private val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
-    private val lock = Mutex() // PTP is strictly one-transaction-at-a-time
+    private val ctx get() = getApplication<Application>()
+    private val usb = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val lock = Mutex() // PTP = one transaction at a time; held per file so thumbnails interleave
     private var conn: PtpConnection? = null
+    private var device: UsbDevice? = null
+    private var job: Job? = null
 
-    var status by mutableStateOf("Cắm máy ảnh Canon bằng cáp USB-C (chế độ PTP / Photo import)")
+    var status by mutableStateOf("Cắm máy ảnh Canon bằng cáp USB-C")
         private set
     var objects by mutableStateOf<List<Ptp.ObjectInfo>>(emptyList()); private set
+    var filter by mutableStateOf(Filter.ALL)
     val thumbs = mutableStateMapOf<Int, Bitmap>()
     val selected = mutableStateListOf<Int>()
-    var busy by mutableStateOf(false); private set
+    var loading by mutableStateOf(false); private set
+    var downloading by mutableStateOf(false); private set
+    var progress by mutableFloatStateOf(0f); private set   // 0..1 across the whole batch
+    private var anchor: Int? = null
+
+    val visible get() = objects.filter { it.matches(filter) }
+    val selectedBytes get() = objects.filter { it.handle in selected }.sumOf { it.size }
 
     private val permAction = "com.canonconnect.USB_PERMISSION"
     private val receiver = object : BroadcastReceiver() {
@@ -38,7 +62,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 i.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             when (i.action) {
                 permAction -> if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && dev != null) connect(dev)
-                                else status = "Chưa được cấp quyền USB"
+                              else status = "Chưa được cấp quyền USB"
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> disconnect()
             }
         }
@@ -46,40 +70,44 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         val f = IntentFilter(permAction).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
-        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(receiver, f)
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED) else ctx.registerReceiver(receiver, f)
         scan()
     }
 
-    /** Find a still-image (PTP) device and ask for permission. */
     fun scan() {
+        if (conn != null || loading) return
         val dev = usb.deviceList.values.firstOrNull { d ->
             (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE }
         } ?: return
         if (usb.hasPermission(dev)) { connect(dev); return }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-        val pi = PendingIntent.getBroadcast(getApplication(), 0, Intent(permAction).setPackage(getApplication<Application>().packageName), flags)
-        usb.requestPermission(dev, pi)
+        usb.requestPermission(dev, PendingIntent.getBroadcast(ctx, 0, Intent(permAction).setPackage(ctx.packageName), flags))
     }
 
     private fun connect(dev: UsbDevice) {
+        device = dev
         viewModelScope.launch(Dispatchers.IO) {
             lock.withLock {
-                busy = true; status = "Đang kết nối ${dev.productName ?: "camera"}…"
+                loading = true; status = "Đang kết nối ${dev.productName ?: "camera"}…"
                 try {
-                    conn?.close()
+                    conn?.runCatching { abort() }
                     val c = PtpConnection(usb, dev).also { it.open() }
                     conn = c
-                    val list = c.listObjects().sortedByDescending { it.captureDate }
-                    withContext(Dispatchers.Main) { objects = list; status = "${dev.productName}: ${list.size} tệp" }
-                } catch (e: Exception) {
-                    status = "Lỗi: ${e.message}"
-                } finally { busy = false }
+                    objects = emptyList()
+                    c.listObjects { batch ->
+                        objects = (objects + batch).sortedByDescending { it.captureDate }
+                        status = "Đang đọc thẻ nhớ… ${objects.size} tệp"
+                    }
+                    status = "${dev.productName ?: "Camera"}: ${objects.size} tệp"
+                } catch (e: Exception) { status = "Lỗi: ${e.message}" }
+                finally { loading = false }
             }
         }
     }
 
     fun disconnect() {
-        runCatching { conn?.close() }; conn = null
+        job?.cancel()
+        runCatching { conn?.abort() }; conn = null; device = null
         objects = emptyList(); thumbs.clear(); selected.clear()
         status = "Đã ngắt kết nối"
     }
@@ -88,39 +116,81 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (thumbs.containsKey(o.handle) || o.thumbSize == 0L) return
         viewModelScope.launch(Dispatchers.IO) {
             lock.withLock {
+                if (thumbs.containsKey(o.handle)) return@withLock
                 val bytes = runCatching { conn?.thumbnail(o.handle) }.getOrNull() ?: return@withLock
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { thumbs[o.handle] = it }
             }
         }
     }
 
-    fun toggle(h: Int) { if (!selected.remove(h)) selected.add(h) }
-    fun selectAll() { selected.clear(); selected.addAll(objects.map { it.handle }) }
+    // ---- selection ----
+    fun toggle(h: Int) { if (!selected.remove(h)) selected.add(h); anchor = h }
+    /** Long-press: select everything between the last tapped item and this one. */
+    fun selectRange(h: Int) {
+        val v = visible.map { it.handle }
+        val a = v.indexOf(anchor ?: h); val b = v.indexOf(h)
+        if (a < 0 || b < 0) return
+        v.subList(minOf(a, b), maxOf(a, b) + 1).forEach { if (it !in selected) selected.add(it) }
+        anchor = h
+    }
+    fun selectVisible() { visible.forEach { if (it.handle !in selected) selected.add(it.handle) } }
+    fun clearSelection() { selected.clear(); anchor = null }
 
-    /** Download selected files into Pictures/Canon Connect (MediaStore, no storage permission needed). */
+    // ---- download queue ----
+    fun cancelDownload() { job?.cancel() }
+
     fun downloadSelected() {
         val items = objects.filter { it.handle in selected }
-        if (items.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            lock.withLock {
-                busy = true
-                var ok = 0
-                items.forEachIndexed { idx, o ->
-                    status = "Đang tải ${idx + 1}/${items.size}: ${o.filename}"
-                    try { save(o); ok++ } catch (e: Exception) { status = "Lỗi ${o.filename}: ${e.message}" }
+        if (items.isEmpty() || downloading) return
+        downloading = true; progress = 0f
+        val total = items.sumOf { it.size }.coerceAtLeast(1)
+        job = viewModelScope.launch(Dispatchers.IO) {
+            val me = coroutineContext.job
+            ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java).putExtra("max", items.size))
+            var ok = 0; var doneBytes = 0L
+            val t0 = SystemClock.elapsedRealtime()
+            try {
+                for ((idx, o) in items.withIndex()) {
+                    me.ensureActive()
+                    try {
+                        lock.withLock {
+                            save(o) { n ->
+                                me.ensureActive()
+                                doneBytes += n
+                                progress = (doneBytes.toFloat() / total).coerceAtMost(1f)
+                                val mbs = doneBytes / 1048576.0 / ((SystemClock.elapsedRealtime() - t0) / 1000.0).coerceAtLeast(0.5)
+                                status = "Tải ${idx + 1}/${items.size}: ${o.filename} · %.1f MB/s".format(mbs)
+                            }
+                        }
+                        ok++; selected.remove(o.handle)
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { status = "Lỗi ${o.filename}: ${e.message}" }
+                    ctx.startService(Intent(ctx, DownloadService::class.java)
+                        .putExtra("max", items.size).putExtra("cur", idx + 1).putExtra("text", "Đã tải ${idx + 1}/${items.size}"))
                 }
-                withContext(Dispatchers.Main) { selected.clear() }
                 status = "Đã lưu $ok/${items.size} tệp vào Pictures/Canon Connect"
-                busy = false
+            } catch (e: CancellationException) {
+                status = "Đã hủy. Đang kết nối lại camera…"
+                // A half-finished PTP data phase can't be resumed: drop the link and reopen the session.
+                runCatching { conn?.abort() }; conn = null
+                device?.let { d -> withContext(NonCancellable) { reopen(d) } }
+            } finally {
+                downloading = false
+                ctx.stopService(Intent(ctx, DownloadService::class.java))
             }
         }
     }
 
-    private fun save(o: Ptp.ObjectInfo) {
-        val video = o.ext in setOf("mp4", "mov", "mxf")
+    private fun reopen(dev: UsbDevice) {
+        try { conn = PtpConnection(usb, dev).also { it.open() }; status = "Đã hủy tải. Camera đã sẵn sàng" }
+        catch (e: Exception) { status = "Hãy rút và cắm lại cáp (${e.message})" }
+    }
+
+    private fun save(o: Ptp.ObjectInfo, onBytes: (Int) -> Unit) {
+        val video = o.ext in VIDEO_EXT
         val mime = when (o.ext) {
             "jpg", "jpeg" -> "image/jpeg"; "heic", "hif" -> "image/heic"
-            "cr2" -> "image/x-canon-cr2"; "cr3" -> "image/x-canon-cr3"
+            "cr2" -> "image/x-canon-cr2"; "cr3" -> "image/x-canon-cr3"; "crw" -> "image/x-canon-crw"
             "mp4" -> "video/mp4"; "mov" -> "video/quicktime"
             else -> "application/octet-stream"
         }
@@ -130,18 +200,23 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             put(MediaStore.MediaColumns.RELATIVE_PATH, (if (video) "Movies" else "Pictures") + "/Canon Connect")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val cr = getApplication<Application>().contentResolver
+        val cr = ctx.contentResolver
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                          else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = cr.insert(collection, values) ?: error("MediaStore insert failed")
         try {
-            cr.openOutputStream(uri)!!.use { conn!!.download(o.handle, it) }
+            val out = cr.openOutputStream(uri)!!.buffered(1 shl 20)
+            out.use { conn!!.download(o.handle, Counting(it, onBytes)) }
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) { cr.delete(uri, null, null); throw e }
+        } catch (e: Exception) { cr.delete(uri, null, null); throw e } // never leave a half file
     }
 
-    override fun onCleared() {
-        getApplication<Application>().unregisterReceiver(receiver)
-        runCatching { conn?.close() }
+    private class Counting(val o: OutputStream, val cb: (Int) -> Unit) : OutputStream() {
+        override fun write(b: Int) { o.write(b); cb(1) }
+        override fun write(b: ByteArray, off: Int, len: Int) { o.write(b, off, len); cb(len) }
+        override fun flush() = o.flush()
+        override fun close() = o.close()
     }
+
+    override fun onCleared() { ctx.unregisterReceiver(receiver); runCatching { conn?.abort() } }
 }
