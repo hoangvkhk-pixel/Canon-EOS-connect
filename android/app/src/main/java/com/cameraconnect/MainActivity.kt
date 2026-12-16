@@ -127,7 +127,7 @@ private fun GeoDialog(vm: CameraViewModel, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Gắn vị trí khi tải", Modifier.weight(1f))
-                    Switch(vm.geoOn, vm::setGeoOn)
+                    Switch(vm.geoOn, vm::enableGeo)
                 }
                 Text(vm.geoInfo, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

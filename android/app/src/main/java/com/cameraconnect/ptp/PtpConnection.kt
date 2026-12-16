@@ -99,7 +99,7 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
             for (h in Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(storage, 0, parent))))
                 take(h) { f -> walk(storage, f.handle, depth + 1) }
         }
-        for (st in storages.ifEmpty { intArrayOf(-1) }) {
+        for (st in (if (storages.isEmpty()) intArrayOf(-1) else storages)) {
             val flat = runCatching { Ptp.parseHandles(transact(Ptp.OP_GET_OBJECT_HANDLES, intArrayOf(st, 0, 0))) }
                 .getOrDefault(IntArray(0))
             if (flat.isNotEmpty()) flat.forEach { take(it) } else runCatching { walk(st, -1, 0) } // root = 0xFFFFFFFF

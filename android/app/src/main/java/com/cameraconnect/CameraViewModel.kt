@@ -58,7 +58,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var geoTz by mutableIntStateOf(geo.tzMinutes); private set
     var geoShift by mutableIntStateOf(geo.shiftSec); private set
     var geoInfo by mutableStateOf("Chưa có file GPX"); private set
-    fun setGeoOn(v: Boolean) { geo.enabled = v; geoOn = v }
+    fun enableGeo(v: Boolean) { geo.enabled = v; geoOn = v }
     fun setGeoClock(tzMin: Int, shift: Int) { geo.tzMinutes = tzMin; geo.shiftSec = shift; geoTz = tzMin; geoShift = shift; reloadGeo() }
     fun addGeoSource(uri: Uri) { geo.addSource(uri); reloadGeo() }
     fun clearGeo() { geo.clearSources(); geoInfo = geo.reload() }
