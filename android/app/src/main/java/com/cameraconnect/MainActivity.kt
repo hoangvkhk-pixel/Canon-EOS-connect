@@ -42,7 +42,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -78,6 +85,8 @@ private fun mb(b: Long) = if (b >= 1L shl 30) "%.1f GB".format(b / 1073741824.0)
 private fun Screen(vm: CameraViewModel) {
     val shown = vm.visible
     var showGeo by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    if (showDelete) DeleteDialog(vm) { showDelete = false }
     if (showGeo) GeoDialog(vm) { showGeo = false }
     if (vm.remoteOpen) RemoteDialog(vm)
     if (vm.viewerHandle != null) ViewerDialog(vm, shown)
@@ -108,9 +117,11 @@ private fun Screen(vm: CameraViewModel) {
                 Text(vm.status, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (vm.downloading) Button(vm::cancelDownload, Modifier.weight(1f)) { Text(stringResource(R.string.btn_cancel)) }
-                    else Button(vm::downloadSelected, Modifier.weight(1f), enabled = vm.selected.isNotEmpty()) {
+                    else Button(vm::downloadSelected, Modifier.weight(1f), enabled = vm.selected.isNotEmpty() && !vm.deleting) {
                         Text(stringResource(R.string.btn_download, vm.selected.size, mb(vm.selectedBytes)))
                     }
+                    if (!vm.downloading && vm.selected.isNotEmpty())
+                        OutlinedButton({ showDelete = true }, enabled = !vm.deleting) { Text(stringResource(R.string.del_button)) }
                 }
             }
         },
@@ -268,21 +279,54 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
     if (list.isEmpty()) return
     val start = list.indexOfFirst { it.handle == vm.viewerHandle }.coerceAtLeast(0)
     val pager = rememberPagerState(start) { list.size }
-    var zoomed by remember { mutableStateOf(false) }
+    var scale by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(pager.settledPage) { zoomed = false; pan = Offset.Zero; list.getOrNull(pager.settledPage)?.let(vm::loadPreview) }
+    var box by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    LaunchedEffect(pager.settledPage) { scale = 1f; pan = Offset.Zero; list.getOrNull(pager.settledPage)?.let(vm::loadPreview) }
+
+    // keep the image from being dragged out of view
+    fun clamp(o: Offset, sc: Float) = Offset(
+        o.x.coerceIn(-box.width * (sc - 1f) / 2f, box.width * (sc - 1f) / 2f),
+        o.y.coerceIn(-box.height * (sc - 1f) / 2f, box.height * (sc - 1f) / 2f))
     Dialog(vm::closeViewer, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.Black) {
             Box(Modifier.fillMaxSize()) {
-                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, key = { list[it].handle }) { page ->
+                HorizontalPager(pager, Modifier.fillMaxSize(), key = { list[it].handle }) { page ->
                     val o = list[page]
                     val bmp = vm.previews[o.handle] ?: vm.thumbs[o.handle]
                     val here = page == pager.currentPage
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoomed = !zoomed; pan = Offset.Zero }) }) {
+                    Box(Modifier.fillMaxSize().onSizeChanged { box = it }
+                        // double tap: fit <-> 3x at the tapped point
+                        .pointerInput(here) { detectTapGestures(onDoubleTap = { tap ->
+                            if (!here) return@detectTapGestures
+                            if (scale > 1.05f) { scale = 1f; pan = Offset.Zero }
+                            else { val c = Offset(size.width / 2f, size.height / 2f); scale = 3f; pan = clamp((c - tap) * 2f, 3f) }
+                        }) }
+                        // pinch to zoom (1x..8x) and drag to pan; with one finger at 1x the pager still swipes
+                        .pointerInput(here) {
+                            if (!here) return@pointerInput
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val ev = awaitPointerEvent()
+                                    val fingers = ev.changes.count { it.pressed }
+                                    if (fingers >= 2 || scale > 1.01f) {
+                                        val zoom = ev.calculateZoom(); val move = ev.calculatePan()
+                                        val c = ev.calculateCentroid()
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+                                        val ns = (scale * zoom).coerceIn(1f, 8f)
+                                        val prev = c - move
+                                        pan = if (ns <= 1.01f) Offset.Zero
+                                              else clamp((c - center) - (prev - center - pan) * (ns / scale), ns)
+                                        scale = ns
+                                        ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } while (ev.changes.any { it.pressed })
+                            }
+                        }) {
                         if (bmp != null) Image(bmp.asImageBitmap(), o.filename,
                             Modifier.fillMaxSize()
-                                .graphicsLayer { if (here && zoomed) { scaleX = 2.5f; scaleY = 2.5f; translationX = pan.x; translationY = pan.y } }
-                                .then(if (here && zoomed) Modifier.pointerInput(Unit) { detectDragGestures { c, d -> c.consume(); pan += d } } else Modifier),
+                                .graphicsLayer { if (here) { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y } },
                             contentScale = ContentScale.Fit)
                         else Text(o.filename, Modifier.align(Alignment.Center), color = Color.White)
                         val state = when {
@@ -351,4 +395,32 @@ private fun DiagSection(vm: CameraViewModel) {
         Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
         OutlinedButton({ clip.setText(AnnotatedString(text)) }) { Text(stringResource(R.string.remote_copy)) }
     }
+}
+
+@Composable
+private fun DeleteDialog(vm: CameraViewModel, onClose: () -> Unit) {
+    var cam by remember { mutableStateOf(vm.canDeleteOnCamera) }
+    var ph by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.del_title, vm.selected.size)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(cam, { cam = it }, enabled = vm.canDeleteOnCamera); Text(stringResource(R.string.del_camera))
+                }
+                if (!vm.canDeleteOnCamera) Text(stringResource(R.string.del_no_camera), style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(ph, { ph = it }); Text(stringResource(R.string.del_phone)) }
+                if (cam && vm.selectedNotDownloaded > 0)
+                    Text(stringResource(R.string.del_not_downloaded, vm.selectedNotDownloaded), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.del_irreversible), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton({ vm.deleteSelected(cam, ph); onClose() }, enabled = cam || ph) {
+                Text(stringResource(R.string.del_confirm), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.btn_cancel)) } },
+    )
 }

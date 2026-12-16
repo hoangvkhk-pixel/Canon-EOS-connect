@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">El modo se cambia con el dial del cuerpo de la cámara</string>
     <string name="remote_diag">Diagnóstico</string>
     <string name="remote_copy">Copiar</string>
+    <string name="del_button">Eliminar</string>
+    <string name="del_title">¿Eliminar %1$d archivos?</string>
+    <string name="del_camera">De la tarjeta de memoria de la cámara</string>
+    <string name="del_phone">Copias guardadas en este teléfono</string>
+    <string name="del_irreversible">Esta acción no se puede deshacer.</string>
+    <string name="del_not_downloaded">%1$d de ellos aún no se han descargado en el teléfono.</string>
+    <string name="del_confirm">Eliminar</string>
+    <string name="del_running">Eliminando %1$d/%2$d: %3$s</string>
+    <string name="del_done">Eliminados: %1$d de la cámara, %2$d del teléfono</string>
+    <string name="del_failed">No se pudieron eliminar %1$d archivos (¿protegidos?)</string>
+    <string name="del_no_camera">Esta cámara no permite eliminar por USB</string>
 </resources>

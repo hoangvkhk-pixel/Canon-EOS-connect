@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">Der Modus wird am Wählrad der Kamera eingestellt</string>
     <string name="remote_diag">Diagnose</string>
     <string name="remote_copy">Kopieren</string>
+    <string name="del_button">Löschen</string>
+    <string name="del_title">%1$d Dateien löschen?</string>
+    <string name="del_camera">Von der Speicherkarte der Kamera</string>
+    <string name="del_phone">Auf diesem Telefon gespeicherte Kopien</string>
+    <string name="del_irreversible">Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="del_not_downloaded">%1$d davon wurden noch nicht auf das Telefon geladen.</string>
+    <string name="del_confirm">Löschen</string>
+    <string name="del_running">Lösche %1$d/%2$d: %3$s</string>
+    <string name="del_done">Gelöscht: %1$d von der Kamera, %2$d vom Telefon</string>
+    <string name="del_failed">%1$d Dateien konnten nicht gelöscht werden (geschützt?)</string>
+    <string name="del_no_camera">Diese Kamera erlaubt kein Löschen über USB</string>
 </resources>

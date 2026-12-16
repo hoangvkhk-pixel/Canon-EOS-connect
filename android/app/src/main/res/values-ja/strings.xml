@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">モードはカメラ本体のダイヤルで切り替えます</string>
     <string name="remote_diag">診断</string>
     <string name="remote_copy">コピー</string>
+    <string name="del_button">削除</string>
+    <string name="del_title">%1$d件を削除しますか？</string>
+    <string name="del_camera">カメラのメモリーカードから</string>
+    <string name="del_phone">このスマートフォンに保存したコピー</string>
+    <string name="del_irreversible">この操作は元に戻せません。</string>
+    <string name="del_not_downloaded">うち%1$d件はまだスマートフォンにダウンロードされていません。</string>
+    <string name="del_confirm">削除</string>
+    <string name="del_running">削除中 %1$d/%2$d：%3$s</string>
+    <string name="del_done">削除しました：カメラ%1$d件、スマートフォン%2$d件</string>
+    <string name="del_failed">%1$d件を削除できませんでした（プロテクト？）</string>
+    <string name="del_no_camera">このカメラはUSB経由での削除に対応していません</string>
 </resources>

@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">Режим выбирается диском на корпусе камеры</string>
     <string name="remote_diag">Диагностика</string>
     <string name="remote_copy">Копировать</string>
+    <string name="del_button">Удалить</string>
+    <string name="del_title">Удалить файлов: %1$d?</string>
+    <string name="del_camera">С карты памяти камеры</string>
+    <string name="del_phone">Копии, сохранённые на этом телефоне</string>
+    <string name="del_irreversible">Это действие нельзя отменить.</string>
+    <string name="del_not_downloaded">Из них не скачано на телефон: %1$d.</string>
+    <string name="del_confirm">Удалить</string>
+    <string name="del_running">Удаление %1$d/%2$d: %3$s</string>
+    <string name="del_done">Удалено: %1$d с камеры, %2$d с телефона</string>
+    <string name="del_failed">Не удалось удалить: %1$d (защищены?)</string>
+    <string name="del_no_camera">Эта камера не позволяет удалять файлы по USB</string>
 </resources>

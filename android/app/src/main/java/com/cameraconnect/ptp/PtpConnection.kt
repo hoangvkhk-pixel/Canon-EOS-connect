@@ -112,6 +112,9 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
         return all
     }
 
+    /** Standard PTP DeleteObject. Fails (non-OK response) for protected files or read-only media. */
+    fun delete(handle: Int) { transact(Ptp.OP_DELETE_OBJECT, intArrayOf(handle, 0)) }
+
     fun thumbnail(handle: Int): ByteArray = transact(Ptp.OP_GET_THUMB, intArrayOf(handle))
     fun download(handle: Int, out: OutputStream) { transact(Ptp.OP_GET_OBJECT, intArrayOf(handle), out) }
 

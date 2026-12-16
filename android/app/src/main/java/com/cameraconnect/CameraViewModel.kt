@@ -56,6 +56,55 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var downloaded by mutableStateOf<Set<String>>(emptySet()); private set
     private var cache: CameraCache? = null
 
+    // ---- deleting ----
+    var deleting by mutableStateOf(false); private set
+    val canDeleteOnCamera get() = Ptp.OP_DELETE_OBJECT in deviceOps
+    val selectedNotDownloaded get() = objects.count { it.handle in selected && it.uid !in downloaded }
+
+    /** Deletes the selected files from the camera card and/or from the copies this app saved on the phone. */
+    fun deleteSelected(fromCamera: Boolean, fromPhone: Boolean) {
+        val items = objects.filter { it.handle in selected }
+        if (items.isEmpty() || deleting || downloading || (!fromCamera && !fromPhone)) return
+        deleting = true
+        viewModelScope.launch(Dispatchers.IO) {
+            var cam = 0; var ph = 0; var failed = 0
+            val removed = HashSet<Int>()
+            try {
+                for ((i, o) in items.withIndex()) {
+                    status = ctx.t(R.string.del_running, i + 1, items.size, o.filename)
+                    if (fromPhone && deleteFromPhone(o)) { ph++; downloaded = downloaded - o.uid; runCatching { cache?.unmarkDownloaded(o.uid) } }
+                    if (fromCamera) {
+                        try { lock.withLock { conn!!.delete(o.handle) }; cam++; removed.add(o.handle) }
+                        catch (e: Exception) { failed++ }
+                    }
+                }
+            } finally {
+                if (removed.isNotEmpty()) {
+                    objects = objects.filter { it.handle !in removed }
+                    removed.forEach { thumbs.remove(it); previews.remove(it) }
+                    runCatching { cache?.saveIndex(objects) }
+                }
+                selected.removeAll(removed)
+                status = ctx.t(R.string.del_done, cam, ph) + if (failed > 0) " · " + ctx.t(R.string.del_failed, failed) else ""
+                deleting = false
+            }
+        }
+    }
+
+    private fun deleteFromPhone(o: Ptp.ObjectInfo): Boolean = try {
+        val cr = ctx.contentResolver
+        val video = o.ext in VIDEO_EXT
+        val coll = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                   else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val where = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+        val n = cr.delete(coll, where, arrayOf(o.filename, (if (video) "Movies" else "Pictures") + "/Camera Connect/"))
+        runCatching { // geotag sidecar, if one was written for a RAW
+            cr.delete(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), where,
+                arrayOf(o.filename.substringBeforeLast('.') + ".xmp", "Documents/Camera Connect/"))
+        }
+        n > 0
+    } catch (e: Exception) { false } // e.g. file owned by an earlier install: Android refuses silently-deleting it
+
     // ---- full-size viewer ----
     var viewerHandle by mutableStateOf<Int?>(null); private set
     val previews = mutableStateMapOf<Int, Bitmap>()

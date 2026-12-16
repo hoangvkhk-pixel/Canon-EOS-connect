@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">Chế độ chụp đổi bằng nút xoay trên thân máy</string>
     <string name="remote_diag">Chẩn đoán</string>
     <string name="remote_copy">Sao chép</string>
+    <string name="del_button">Xóa</string>
+    <string name="del_title">Xóa %1$d tệp?</string>
+    <string name="del_camera">Khỏi thẻ nhớ máy ảnh</string>
+    <string name="del_phone">Bản đã lưu trên điện thoại</string>
+    <string name="del_irreversible">Không thể hoàn tác.</string>
+    <string name="del_not_downloaded">Trong đó %1$d tệp chưa được tải về điện thoại.</string>
+    <string name="del_confirm">Xóa</string>
+    <string name="del_running">Đang xóa %1$d/%2$d: %3$s</string>
+    <string name="del_done">Đã xóa: %1$d trên máy ảnh, %2$d trên điện thoại</string>
+    <string name="del_failed">%1$d tệp không xóa được (có thể đang được bảo vệ)</string>
+    <string name="del_no_camera">Máy ảnh này không cho xóa qua USB</string>
 </resources>

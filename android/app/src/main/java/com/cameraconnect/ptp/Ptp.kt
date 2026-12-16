@@ -19,6 +19,7 @@ object Ptp {
     const val OP_GET_OBJECT_INFO = 0x1008
     const val OP_GET_OBJECT = 0x1009
     const val OP_GET_THUMB = 0x100A
+    const val OP_DELETE_OBJECT = 0x100B
 
     const val RESP_OK = 0x2001
     const val FORMAT_ASSOCIATION = 0x3001 // folder

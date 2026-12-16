@@ -76,4 +76,15 @@
     <string name="remote_mode_hint">Le mode se règle avec la molette de l\'appareil</string>
     <string name="remote_diag">Diagnostic</string>
     <string name="remote_copy">Copier</string>
+    <string name="del_button">Supprimer</string>
+    <string name="del_title">Supprimer %1$d fichiers ?</string>
+    <string name="del_camera">De la carte mémoire de l\'appareil</string>
+    <string name="del_phone">Copies enregistrées sur ce téléphone</string>
+    <string name="del_irreversible">Cette action est irréversible.</string>
+    <string name="del_not_downloaded">%1$d d\'entre eux n\'ont pas encore été téléchargés sur le téléphone.</string>
+    <string name="del_confirm">Supprimer</string>
+    <string name="del_running">Suppression %1$d/%2$d : %3$s</string>
+    <string name="del_done">Supprimé : %1$d sur l\'appareil, %2$d sur le téléphone</string>
+    <string name="del_failed">%1$d fichiers n\'ont pas pu être supprimés (protégés ?)</string>
+    <string name="del_no_camera">Cet appareil ne permet pas la suppression via USB</string>
 </resources>

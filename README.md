@@ -24,3 +24,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.1** — `dist/CameraConnect-3.1-debug.apk`: sửa danh sách EV/ISO/khẩu độ/tốc độ (đọc đúng và sắp xếp từ nhỏ đến lớn), thêm xem ảnh phóng to (chạm ảnh để mở, vuốt qua lại, nhấn đúp để zoom, ô vuông góc phải để chọn), chỉnh cân bằng trắng theo Kelvin, chế độ P/Tv/Av/M chỉ chọn được nếu máy cho phép.
 - **3.2** — `dist/CameraConnect-3.2-debug.apk`: mục Picture Style riêng, chọn kiểu có sẵn bằng một chạm. Nạp .pf2/.pf3 chưa làm (chưa có giao thức xác thực, xem ghi chú trong lịch sử trò chuyện).
 - **3.3** — `dist/CameraConnect-3.3-debug.apk`: tự dò thuộc tính Picture Style theo từng máy, thêm mục Chẩn đoán trong màn hình điều khiển.
+- **3.4** — `dist/CameraConnect-3.4-debug.apk`: xóa ảnh/video đã chọn (khỏi thẻ nhớ máy ảnh và/hoặc bản đã lưu trên điện thoại, có hộp thoại xác nhận), zoom bằng hai ngón (1–8 lần), kéo để di chuyển, nhấn đúp để phóng to/thu về.

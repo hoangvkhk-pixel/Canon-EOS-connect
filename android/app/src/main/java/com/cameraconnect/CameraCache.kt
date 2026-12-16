@@ -39,6 +39,9 @@ class CameraCache(ctx: Context, key: String) {
     }
 
     fun loadDownloaded(): Set<String> = runCatching { doneFile.readLines().filter { it.isNotBlank() }.toSet() }.getOrDefault(emptySet())
+    fun unmarkDownloaded(uid: String) {
+        doneFile.writeText(loadDownloaded().filter { it != uid }.joinToString("\n", postfix = "\n"))
+    }
     fun markDownloaded(uid: String) { doneFile.appendText(uid + "\n") }
 
     fun readThumb(o: Ptp.ObjectInfo): Bitmap? = File(thumbDir, o.uid + ".jpg").takeIf { it.exists() }

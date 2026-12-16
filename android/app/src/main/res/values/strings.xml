@@ -77,4 +77,15 @@
     <string name="remote_mode_hint">Mode is set by the dial on the camera body</string>
     <string name="remote_diag">Diagnostics</string>
     <string name="remote_copy">Copy</string>
+    <string name="del_button">Delete</string>
+    <string name="del_title">Delete %1$d files?</string>
+    <string name="del_camera">From the camera\'s memory card</string>
+    <string name="del_phone">Copies saved on this phone</string>
+    <string name="del_irreversible">This cannot be undone.</string>
+    <string name="del_not_downloaded">%1$d of these have not been downloaded to the phone yet.</string>
+    <string name="del_confirm">Delete</string>
+    <string name="del_running">Deleting %1$d/%2$d: %3$s</string>
+    <string name="del_done">Deleted: %1$d from the camera, %2$d from the phone</string>
+    <string name="del_failed">%1$d could not be deleted (protected?)</string>
+    <string name="del_no_camera">This camera does not allow deleting over USB</string>
 </resources>
