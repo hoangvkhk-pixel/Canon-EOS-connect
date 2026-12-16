@@ -105,4 +105,5 @@
     <string name="about_author">Autor: %1$s</string>
     <string name="about_desc">Fotos und Videos von Canon-, Nikon-, Sony- und Fujifilm-Kameras per USB-C-Kabel übertragen, mit Fernsteuerung für Canon EOS.</string>
     <string name="remote_quality">Bildqualität</string>
+    <string name="remote_readonly">Diese Kamera erlaubt keine Änderung aus der App. Bitte an der Kamera ändern; die App zeigt den aktuellen Wert weiter an.</string>
 </resources>

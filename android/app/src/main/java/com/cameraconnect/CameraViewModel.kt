@@ -186,6 +186,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     /** Lets the user mark in the diagnostics log what they are about to do on the camera body. */
     fun logNote(t: String) { if (t.isNotBlank()) log(">>> " + t.trim()) }
     private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 60) remoteLog.removeAt(0) }
+    val lockedProps = mutableStateListOf<Int>()      // properties this body refused to change from the app
     val eosRaw = mutableStateMapOf<Int, String>()    // full value payload (hex) per property
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()
@@ -463,7 +464,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRemote() {
         val c = conn ?: return
-        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosRaw.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear(); rawSeen.clear()
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosRaw.clear(); eosAvail.clear(); lockedProps.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear(); rawSeen.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             var restarts = 0
             try {
@@ -532,7 +533,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                         lock.withLock { eos?.setStandard(code, value) }
                         val worked = awaitValue(code, value)
                         log(if (worked) "plain set worked" else "plain set: no change either")
-                        if (!worked) remoteStatus = ctx.t(R.string.remote_rejected, Eos.label(code, value))
+                        if (!worked) { remoteStatus = ctx.t(R.string.remote_rejected, Eos.label(code, value)); if (code !in lockedProps) lockedProps.add(code) }
                     }
                 }
             }

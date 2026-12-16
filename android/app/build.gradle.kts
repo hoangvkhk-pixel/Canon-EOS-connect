@@ -10,8 +10,8 @@ android {
         applicationId = "com.cameraconnect"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "4.3"
+        versionCode = 21
+        versionName = "4.4"
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

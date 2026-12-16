@@ -105,4 +105,5 @@
     <string name="about_author">作者：%1$s</string>
     <string name="about_desc">Canon、Nikon、Sony、Fujifilmのカメラから写真と動画をUSB-Cケーブルで転送。Canon EOSはリモート操作にも対応。</string>
     <string name="remote_quality">画質</string>
+    <string name="remote_readonly">このカメラではアプリから変更できません。カメラ本体で変更してください（現在の値はアプリに表示されます）。</string>
 </resources>

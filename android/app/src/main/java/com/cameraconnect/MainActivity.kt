@@ -261,15 +261,17 @@ private fun PropRow(title: String, prop: Int, vm: CameraViewModel, fallback: Lis
     var open by remember { mutableStateOf(false) }
     val cur = vm.eosProps[prop]
     val options = Eos.sorted(prop, vm.eosAvail[prop] ?: fallback)
+    val locked = prop in vm.lockedProps
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
         Box {
-            OutlinedButton({ open = true }, enabled = cur != null && options.isNotEmpty()) { Text(cur?.let { Eos.label(prop, it) } ?: "—") }
+            OutlinedButton({ open = true }, enabled = cur != null && options.isNotEmpty() && !locked) { Text(cur?.let { Eos.label(prop, it) } ?: "—") }
             DropdownMenu(open, { open = false }) {
                 options.forEach { v -> DropdownMenuItem(text = { Text(Eos.label(prop, v)) }, onClick = { vm.setProp(prop, v); open = false }) }
             }
         }
     }
+    if (locked) Text(stringResource(R.string.remote_readonly), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

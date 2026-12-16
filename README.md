@@ -38,3 +38,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **4.1** — `dist/CameraConnect-4.1-debug.apk`: giới hạn bộ nhớ đệm trong RAM (300 ảnh thu nhỏ, 4 ảnh xem to) và trên đĩa (200 MB); dọn dữ liệu USB sót sau lỗi đọc/ghi và tự thử lại các lệnh chỉ đọc; xem trực tiếp giảm tốc độ khung hình.
 - **4.2** — `dist/CameraConnect-4.2-debug.apk`: thêm mục Giới thiệu (About) có tên tác giả, phiên bản, mô tả (mở từ menu ngôn ngữ ở thanh trên).
 - **4.3** — `dist/CameraConnect-4.3-debug.apk`: chọn chất lượng ảnh (JPEG L/M/S Fine/Normal, RAW, M-RAW, S-RAW, RAW+JPEG) từ màn hình điều khiển, cấu trúc giải mã từ dữ liệu thật của Canon 7D; tên tác giả đổi thành Lê Nguyễn Hoàng.
+- **4.4** — `dist/CameraConnect-4.4-debug.apk`: khi máy từ chối một giá trị (ví dụ chế độ AF trên 7D), mục đó chuyển thành chỉ xem kèm giải thích, không bắt thử lại vô ích.

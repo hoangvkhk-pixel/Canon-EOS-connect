@@ -105,4 +105,5 @@
     <string name="about_author">Автор: %1$s</string>
     <string name="about_desc">Передача фото и видео с камер Canon, Nikon, Sony и Fujifilm по кабелю USB-C, с дистанционным управлением для Canon EOS.</string>
     <string name="remote_quality">Качество изображения</string>
+    <string name="remote_readonly">Эта камера не позволяет менять это из приложения. Измените на камере — приложение покажет текущее значение.</string>
 </resources>

@@ -105,4 +105,5 @@
     <string name="about_author">Auteur : %1$s</string>
     <string name="about_desc">Transférez photos et vidéos depuis les appareils Canon, Nikon, Sony et Fujifilm par câble USB-C, avec télécommande pour Canon EOS.</string>
     <string name="remote_quality">Qualité d\'image</string>
+    <string name="remote_readonly">Cet appareil ne permet pas de modifier ce réglage depuis l\'application. Changez-le sur le boîtier ; l\'application affiche la valeur actuelle.</string>
 </resources>
