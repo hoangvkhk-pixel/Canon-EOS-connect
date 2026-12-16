@@ -29,3 +29,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.6** — `dist/CameraConnect-3.6-debug.apk`: sau mỗi lệnh đổi thông số, kiểm tra máy đã đổi chưa; nếu chưa thì yêu cầu máy báo lại và thử lệnh PTP chuẩn; nhật ký ghi thêm các sự kiện lạ.
 - **3.7** — `dist/CameraConnect-3.7-debug.apk`: báo rõ trên màn hình khi máy từ chối một giá trị (ví dụ AI Servo).
 - **3.8** — `dist/CameraConnect-3.8-debug.apk`: phiên điều khiển từ xa không còn tự chết khi một lần đọc sự kiện lỗi (thử lại, tự vào lại phiên, ghi lỗi vào nhật ký); báo lỗi rõ nếu phiên đã kết thúc.
+- **3.9** — `dist/CameraConnect-3.9-debug.apk`: sửa lỗi zoom ảnh bị đen khi nhấc ngón tay.

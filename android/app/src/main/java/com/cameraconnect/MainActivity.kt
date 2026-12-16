@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.cameraconnect.ptp.Ptp
@@ -317,9 +318,10 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
                                 do {
                                     val ev = awaitPointerEvent()
                                     val fingers = ev.changes.count { it.pressed }
-                                    if (fingers >= 2 || scale > 1.01f) {
+                                    val c = ev.calculateCentroid()
+                                    // On the finger-lift event the centroid is "unspecified" (NaN); using it blanked the image.
+                                    if (fingers > 0 && c.isSpecified && (fingers >= 2 || scale > 1.01f)) {
                                         val zoom = ev.calculateZoom(); val move = ev.calculatePan()
-                                        val c = ev.calculateCentroid()
                                         val center = Offset(size.width / 2f, size.height / 2f)
                                         val ns = (scale * zoom).coerceIn(1f, 8f)
                                         val prev = c - move
@@ -333,7 +335,7 @@ private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
                         }) {
                         if (bmp != null) Image(bmp.asImageBitmap(), o.filename,
                             Modifier.fillMaxSize()
-                                .graphicsLayer { if (here) { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y } },
+                                .graphicsLayer { if (here) { scaleX = scale; scaleY = scale; translationX = pan.x.takeIf { it.isFinite() } ?: 0f; translationY = pan.y.takeIf { it.isFinite() } ?: 0f } },
                             contentScale = ContentScale.Fit)
                         else Text(o.filename, Modifier.align(Alignment.Center), color = Color.White)
                         val state = when {
