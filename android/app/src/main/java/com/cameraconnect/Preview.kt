@@ -32,6 +32,9 @@ object Preview {
         return BitmapFactory.decodeByteArray(b, off, b.size - off, BitmapFactory.Options().apply { inSampleSize = s })
     }
 
+    /** Largest JPEG found anywhere in [b] (RAW previews, live-view frames with a header in front). */
+    fun largestJpeg(b: ByteArray): Bitmap? = bestEmbedded(b)
+
     private fun bestEmbedded(b: ByteArray): Bitmap? {
         var best = -1; var area = 0L; var i = 0
         while (i < b.size - 3) {

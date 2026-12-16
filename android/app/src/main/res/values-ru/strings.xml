@@ -95,4 +95,8 @@
     <string name="remote_clear">Очистить журнал</string>
     <string name="remote_note_hint">Заметка (напр. область АФ = точка)</string>
     <string name="remote_note_add">Добавить</string>
+    <string name="remote_live">Живой просмотр</string>
+    <string name="remote_live_stop">Остановить просмотр</string>
+    <string name="remote_focus">Ручная фокусировка (ближе ◂ ▸ дальше)</string>
+    <string name="remote_live_wait">Ожидание изображения…</string>
 </resources>

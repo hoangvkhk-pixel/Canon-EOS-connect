@@ -96,4 +96,8 @@
     <string name="remote_clear">Clear log</string>
     <string name="remote_note_hint">Note (e.g. AF area = Spot)</string>
     <string name="remote_note_add">Add</string>
+    <string name="remote_live">Live view</string>
+    <string name="remote_live_stop">Stop live view</string>
+    <string name="remote_focus">Manual focus (near ◂ ▸ far)</string>
+    <string name="remote_live_wait">Waiting for the live view image…</string>
 </resources>

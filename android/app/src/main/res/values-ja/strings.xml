@@ -95,4 +95,8 @@
     <string name="remote_clear">ログを消去</string>
     <string name="remote_note_hint">メモ（例：AFエリア＝スポット）</string>
     <string name="remote_note_add">追加</string>
+    <string name="remote_live">ライブビュー</string>
+    <string name="remote_live_stop">ライブビュー停止</string>
+    <string name="remote_focus">マニュアルフォーカス（近 ◂ ▸ 遠）</string>
+    <string name="remote_live_wait">ライブビュー映像を待っています…</string>
 </resources>

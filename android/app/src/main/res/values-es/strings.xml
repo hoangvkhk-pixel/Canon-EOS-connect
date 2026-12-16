@@ -95,4 +95,8 @@
     <string name="remote_clear">Borrar registro</string>
     <string name="remote_note_hint">Nota (p. ej., área AF = puntual)</string>
     <string name="remote_note_add">Añadir</string>
+    <string name="remote_live">Visión en directo</string>
+    <string name="remote_live_stop">Detener visión en directo</string>
+    <string name="remote_focus">Enfoque manual (cerca ◂ ▸ lejos)</string>
+    <string name="remote_live_wait">Esperando la imagen en directo…</string>
 </resources>

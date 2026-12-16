@@ -216,6 +216,7 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     Text(stringResource(R.string.remote_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(vm::closeRemote) { Text(stringResource(R.string.remote_close)) }
                 }
+                LiveSection(vm)
                 val modeChoices = vm.eosAvail[Eos.P_AE_SET]?.takeIf { it.size > 1 }
                 vm.eosProps[Eos.P_AEMODE]?.let {
                     if (modeChoices != null) ModeRow(vm, modeChoices, it)
@@ -466,6 +467,29 @@ private fun ModeRow(vm: CameraViewModel, choices: List<Int>, current: Int) {
             DropdownMenu(open, { open = false }) {
                 Eos.sorted(Eos.P_AE_SET, choices).forEach { v ->
                     DropdownMenuItem(text = { Text(Eos.label(Eos.P_AE_SET, v)) }, onClick = { vm.setProp(Eos.P_AE_SET, v); open = false })
+                }
+            }
+        }
+    }
+}
+
+/** Live view from the camera plus manual-focus steps. */
+@Composable
+private fun LiveSection(vm: CameraViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(vm::toggleLive, enabled = vm.eosProps.isNotEmpty()) {
+            Text(stringResource(if (vm.liveOn) R.string.remote_live_stop else R.string.remote_live))
+        }
+        if (vm.liveOn) {
+            val f = vm.liveFrame
+            if (f != null) Image(f.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(f.width / f.height.toFloat()), contentScale = ContentScale.Fit)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(stringResource(R.string.remote_live_wait), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(R.string.remote_focus), style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("◂◂◂" to 3, "◂◂" to 2, "◂" to 1, "▸" to 0x8001, "▸▸" to 0x8002, "▸▸▸" to 0x8003).forEach { (label, code) ->
+                    OutlinedButton({ vm.focusStep(code) }, Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) { Text(label) }
                 }
             }
         }

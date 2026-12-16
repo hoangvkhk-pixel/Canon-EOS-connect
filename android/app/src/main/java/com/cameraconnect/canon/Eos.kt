@@ -16,6 +16,8 @@ object Eos {
     const val OP_REMOTE_RELEASE = 0x910F    // older bodies
     const val OP_RELEASE_ON = 0x9128        // newer bodies (1 = half press, 2 = full press)
     const val OP_RELEASE_OFF = 0x9129
+    const val OP_GET_VIEWFINDER = 0x9153     // one live-view frame
+    const val OP_DRIVE_LENS = 0x9155         // manual focus step: 1..3 near, 0x8001..0x8003 far
     const val OP_REQUEST_PROP = 0x9127       // ask the camera to re-send one property
     const val OP_SET_STD = 0x1016            // plain PTP SetDevicePropValue (fallback)
 
@@ -29,6 +31,8 @@ object Eos {
     const val P_DRIVE = 0xD106              // single / continuous / self-timer
     const val P_METERING = 0xD107
     const val P_AE_SET = 0xD138             // writes the exposure mode (P/Tv/Av/M/Bulb/C1…); 0xD105 then reports it. Seen on the 1D X.
+    const val P_EVF_OUT = 0xD1B0            // live view output: 0 off, 2 = to the PC/phone
+    const val P_EVF_MODE = 0xD1B1           // live view mode: 0 off, 1 on
     const val P_AF = 0xD108                 // One Shot / AI Servo / AI Focus
     const val P_STYLE = 0xD110              // Picture Style selection. (0xD150..0xD158 are the per-style parameter blocks, not the choice.)
     val CONTINUOUS = setOf(1, 4, 5, 7)
@@ -38,7 +42,7 @@ object Eos {
     const val EV_OBJECT_ADDED = 0xC181
     const val EV_OBJECT_ADDED_EX = 0xC1A7
 
-    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP, P_DRIVE, P_METERING, P_AF, P_AE_SET)
+    private val KNOWN_PROPS = setOf(P_ISO, P_APERTURE, P_SHUTTER, P_EXPCOMP, P_AEMODE, P_WB, P_COLORTEMP, P_DRIVE, P_METERING, P_AF, P_AE_SET, P_EVF_OUT, P_EVF_MODE)
     private fun isStyleCode(v: Int) = v in 0x21..0x2F || v in 0x81..0x8F
 
     /**
@@ -159,6 +163,11 @@ class CanonRemote(private val c: PtpConnection, private val ops: Set<Int>) {
     }
 
     /** [holdMs] keeps the shutter pressed that long, so continuous drive modes fire a burst. */
+    fun liveStart() { set(Eos.P_EVF_MODE, 1); set(Eos.P_EVF_OUT, 2) }
+    fun liveStop() { runCatching { set(Eos.P_EVF_OUT, 0) }; runCatching { set(Eos.P_EVF_MODE, 0) } }
+    fun liveFrame(): ByteArray = c.transact(Eos.OP_GET_VIEWFINDER, intArrayOf(0x00100000))
+    fun driveLens(code: Int) { c.transact(Eos.OP_DRIVE_LENS, intArrayOf(code)) }
+
     /** Asks the camera to report a property's current value again (comes back as an event). */
     fun readBack(prop: Int) { c.transact(Eos.OP_REQUEST_PROP, intArrayOf(prop)) }
 

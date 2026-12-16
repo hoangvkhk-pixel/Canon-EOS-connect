@@ -95,4 +95,8 @@
     <string name="remote_clear">Effacer le journal</string>
     <string name="remote_note_hint">Note (ex. zone AF = spot)</string>
     <string name="remote_note_add">Ajouter</string>
+    <string name="remote_live">Visée écran</string>
+    <string name="remote_live_stop">Arrêter la visée écran</string>
+    <string name="remote_focus">Mise au point manuelle (proche ◂ ▸ loin)</string>
+    <string name="remote_live_wait">En attente de l\'image…</string>
 </resources>

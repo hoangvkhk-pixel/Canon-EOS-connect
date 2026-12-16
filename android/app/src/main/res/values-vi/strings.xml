@@ -95,4 +95,8 @@
     <string name="remote_clear">Xóa nhật ký</string>
     <string name="remote_note_hint">Ghi chú (vd: vùng AF = điểm đơn)</string>
     <string name="remote_note_add">Thêm</string>
+    <string name="remote_live">Xem trực tiếp</string>
+    <string name="remote_live_stop">Tắt xem trực tiếp</string>
+    <string name="remote_focus">Lấy nét tay (gần ◂ ▸ xa)</string>
+    <string name="remote_live_wait">Đang chờ hình xem trực tiếp…</string>
 </resources>

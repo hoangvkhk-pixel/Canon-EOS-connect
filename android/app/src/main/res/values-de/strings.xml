@@ -95,4 +95,8 @@
     <string name="remote_clear">Protokoll leeren</string>
     <string name="remote_note_hint">Notiz (z. B. AF-Feld = Spot)</string>
     <string name="remote_note_add">Hinzufügen</string>
+    <string name="remote_live">Live View</string>
+    <string name="remote_live_stop">Live View beenden</string>
+    <string name="remote_focus">Manueller Fokus (nah ◂ ▸ fern)</string>
+    <string name="remote_live_wait">Warte auf das Live-View-Bild…</string>
 </resources>

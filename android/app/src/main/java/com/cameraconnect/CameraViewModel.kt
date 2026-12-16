@@ -134,6 +134,44 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- live view + manual focus ----
+    var liveOn by mutableStateOf(false); private set
+    var liveFrame by mutableStateOf<Bitmap?>(null); private set
+    private var liveJob: Job? = null
+
+    fun toggleLive() { if (liveOn) liveJob?.cancel() else startLive() }
+
+    private fun startLive() {
+        val r = eos ?: return
+        liveOn = true; liveFrame = null
+        liveJob = viewModelScope.launch(Dispatchers.IO) {
+            var fails = 0; var frames = 0
+            try {
+                lock.withLock { r.liveStart() }
+                log("live view requested")
+                while (isActive) {
+                    try {
+                        val d = lock.withLock { r.liveFrame() }
+                        val bmp = Preview.largestJpeg(d)
+                        if (bmp != null) { liveFrame = bmp; fails = 0; if (++frames == 1) log("live view: first frame %dx%d".format(bmp.width, bmp.height)) }
+                        else if (++fails > 80) throw java.io.IOException("no live view image")
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { if (++fails > 60) throw e; delay(150) }   // the first frames may fail while the mirror flips up
+                    delay(25)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { log("live view stopped: ${e.message}"); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "live view") }
+            finally { withContext(NonCancellable) { runCatching { lock.withLock { r.liveStop() } }; liveOn = false; liveFrame = null } }
+        }
+    }
+
+    fun focusStep(code: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try { lock.withLock { eos?.driveLens(code) }; log("lens drive 0x%X : OK".format(code)) }
+            catch (e: Exception) { log("lens drive 0x%X failed: %s".format(code, e.message)); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
+        }
+    }
+
     // ---- Canon remote control ----
     var canRemote by mutableStateOf(false); private set
     var remoteOpen by mutableStateOf(false); private set
@@ -388,7 +426,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             is Eos.Event.Prop -> {
                 val old = eosProps[e.code]
                 if (lastSet?.first == e.code) { log("camera -> 0x%X = 0x%X".format(e.code, e.value)); lastSet = null }
-                else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value))  // traces a body-side change to its property
+                else if (old != null && old != e.value) log("changed 0x%X: 0x%X -> 0x%X".format(e.code, old, e.value) + if (e.raw.length > 8) " raw=" + e.raw.take(96) else "")  // traces a body-side change to its property
                 // Long structured values (focus info, AF points…) can change beyond their first 4 bytes: log those too.
                 if (e.raw.length > 8 && rawSeen.put(e.code, e.raw).let { it != null && it != e.raw } && old == e.value)
                     log("changed(detail) 0x%X: %s".format(e.code, e.raw.take(48)))
@@ -440,7 +478,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun closeRemote() { remoteOpen = false; pollJob?.cancel(); pollJob = null }
+    fun closeRemote() { liveJob?.cancel(); remoteOpen = false; pollJob?.cancel(); pollJob = null }
 
     fun setProp(code: Int, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
