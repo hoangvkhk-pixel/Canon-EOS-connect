@@ -143,6 +143,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val remoteLog = mutableStateListOf<String>()
     private var lastSet: Pair<Int, Int>? = null
     private val otherSeen = HashMap<Pair<Int, String>, Int>()
+    fun clearLog() { remoteLog.clear() }
+    /** Lets the user mark in the diagnostics log what they are about to do on the camera body. */
+    fun logNote(t: String) { if (t.isNotBlank()) log(">>> " + t.trim()) }
     private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 60) remoteLog.removeAt(0) }
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()

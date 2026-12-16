@@ -414,7 +414,15 @@ private fun DiagSection(vm: CameraViewModel) {
             append("--- log\n"); vm.remoteLog.forEach { append(it).append("\n") }
         }
         Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-        OutlinedButton({ clip.setText(AnnotatedString(text)) }) { Text(stringResource(R.string.remote_copy)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ clip.setText(AnnotatedString(text)) }) { Text(stringResource(R.string.remote_copy)) }
+            OutlinedButton(vm::clearLog) { Text(stringResource(R.string.remote_clear)) }
+        }
+        var note by remember { mutableStateOf("") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(note, { note = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.remote_note_hint)) })
+            Button({ vm.logNote(note); note = "" }, enabled = note.isNotBlank()) { Text(stringResource(R.string.remote_note_add)) }
+        }
     }
 }
 

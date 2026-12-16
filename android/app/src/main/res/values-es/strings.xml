@@ -93,4 +93,7 @@
     <string name="remote_burst">Duración de la ráfaga: %1$s s</string>
     <string name="remote_rejected">La cámara no aceptó «%1$s». Puede estar bloqueado por un interruptor o ajuste de la cámara.</string>
     <string name="remote_afarea">Área AF (experimental)</string>
+    <string name="remote_clear">Borrar registro</string>
+    <string name="remote_note_hint">Nota (p. ej., área AF = puntual)</string>
+    <string name="remote_note_add">Añadir</string>
 </resources>
