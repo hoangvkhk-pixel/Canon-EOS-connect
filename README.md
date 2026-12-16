@@ -10,7 +10,7 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 ## Dùng
 1. Trên máy ảnh: đặt USB sang **PTP / MTP** (không dùng Mass Storage hay chế độ Remote/Tether). Chi tiết từng hãng: `Brand.kt`.
 2. Cáp USB-C ↔ USB-C (điện thoại hỗ trợ OTG/USB host). Android sẽ hỏi quyền USB, app tự mở.
-3. Chọn ảnh → Tải. Android lưu vào `Pictures/Canon Connect`; macOS lưu vào thư mục đã chọn.
+3. Chọn ảnh → Tải. Android lưu vào `Pictures/Camera Connect`; macOS lưu vào thư mục đã chọn.
 
 ## Build
 - Android: mở `android/` bằng Android Studio (sẽ tự tạo Gradle wrapper) → Run.
