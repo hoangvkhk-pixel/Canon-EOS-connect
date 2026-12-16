@@ -99,4 +99,9 @@
     <string name="remote_live_stop">Tắt xem trực tiếp</string>
     <string name="remote_focus">Lấy nét tay (gần ◂ ▸ xa)</string>
     <string name="remote_live_wait">Đang chờ hình xem trực tiếp…</string>
+    <string name="menu_about">Giới thiệu</string>
+    <string name="about_title">Về Camera Connect</string>
+    <string name="about_version">Phiên bản %1$s</string>
+    <string name="about_author">Tác giả: %1$s</string>
+    <string name="about_desc">Chuyển ảnh và video từ máy ảnh Canon, Nikon, Sony, Fujifilm qua cáp USB-C, có điều khiển từ xa cho Canon EOS.</string>
 </resources>

@@ -100,4 +100,9 @@
     <string name="remote_live_stop">Stop live view</string>
     <string name="remote_focus">Manual focus (near ◂ ▸ far)</string>
     <string name="remote_live_wait">Waiting for the live view image…</string>
+    <string name="menu_about">About</string>
+    <string name="about_title">About Camera Connect</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_author">Author: %1$s</string>
+    <string name="about_desc">Transfer photos and videos from Canon, Nikon, Sony and Fujifilm cameras over a USB-C cable, with remote control for Canon EOS.</string>
 </resources>

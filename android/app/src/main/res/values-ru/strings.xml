@@ -99,4 +99,9 @@
     <string name="remote_live_stop">Остановить просмотр</string>
     <string name="remote_focus">Ручная фокусировка (ближе ◂ ▸ дальше)</string>
     <string name="remote_live_wait">Ожидание изображения…</string>
+    <string name="menu_about">О приложении</string>
+    <string name="about_title">О Camera Connect</string>
+    <string name="about_version">Версия %1$s</string>
+    <string name="about_author">Автор: %1$s</string>
+    <string name="about_desc">Передача фото и видео с камер Canon, Nikon, Sony и Fujifilm по кабелю USB-C, с дистанционным управлением для Canon EOS.</string>
 </resources>

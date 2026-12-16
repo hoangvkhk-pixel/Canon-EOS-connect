@@ -194,9 +194,12 @@ private fun LanguageMenu() {
     val activity = LocalContext.current as Activity
     var open by remember { mutableStateOf(false) }
     val cur = LocaleHelper.current(activity)
+    var about by remember { mutableStateOf(false) }
+    if (about) AboutDialog(activity) { about = false }
     Box {
         TextButton({ open = true }) { Text((cur.ifEmpty { "auto" }).uppercase() + " ▾") }
         DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text("ⓘ " + stringResource(R.string.menu_about)) }, onClick = { about = true; open = false })
             DropdownMenuItem(text = { Text(stringResource(R.string.lang_system)) }, onClick = { pick(activity, ""); open = false })
             LocaleHelper.LANGS.forEach { (code, name) ->
                 DropdownMenuItem(text = { Text(name + if (code == cur) "  ✓" else "") }, onClick = { pick(activity, code); open = false })
@@ -494,4 +497,25 @@ private fun LiveSection(vm: CameraViewModel) {
             }
         }
     }
+}
+
+private const val AUTHOR = "hoangvkhk-pixel"
+private const val REPO = "github.com/hoangvkhk-pixel/Canon-EOS-connect"
+
+@Composable
+private fun AboutDialog(activity: Activity, onClose: () -> Unit) {
+    val version = runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull() ?: ""
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.about_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.about_author, AUTHOR), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.about_desc), style = MaterialTheme.typography.bodyMedium)
+                Text(REPO, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.remote_close)) } },
+    )
 }

@@ -99,4 +99,9 @@
     <string name="remote_live_stop">Detener visión en directo</string>
     <string name="remote_focus">Enfoque manual (cerca ◂ ▸ lejos)</string>
     <string name="remote_live_wait">Esperando la imagen en directo…</string>
+    <string name="menu_about">Acerca de</string>
+    <string name="about_title">Acerca de Camera Connect</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_author">Autor: %1$s</string>
+    <string name="about_desc">Transfiere fotos y vídeos desde cámaras Canon, Nikon, Sony y Fujifilm por cable USB-C, con control remoto para Canon EOS.</string>
 </resources>
