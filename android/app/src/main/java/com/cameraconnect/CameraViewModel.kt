@@ -142,6 +142,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var burstSeconds by mutableFloatStateOf(1f)
     val remoteLog = mutableStateListOf<String>()
     private var lastSet: Pair<Int, Int>? = null
+    private val otherSeen = HashMap<Pair<Int, String>, Int>()
     private fun log(s: String) { remoteLog.add(s); while (remoteLog.size > 60) remoteLog.removeAt(0) }
     val eosProps = mutableStateMapOf<Int, Int>()
     val eosAvail = mutableStateMapOf<Int, List<Int>>()
@@ -380,7 +381,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRemote() {
         val c = conn ?: return
-        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear()
+        remoteOpen = true; remoteStatus = ctx.t(R.string.remote_entering); eosProps.clear(); eosAvail.clear(); remoteLog.clear(); lastSet = null; otherSeen.clear()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 lock.withLock { eos = CanonRemote(c, deviceOps).also { it.enter() } }
@@ -396,6 +397,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         is Eos.Event.Avail -> eosAvail[e.code] = e.values
                         is Eos.Event.Added -> refreshAfterShot()
+                        is Eos.Event.Other -> { val n = otherSeen.merge(e.type to e.hex, 1, Int::plus) ?: 1; if (n <= 2) log("event 0x%X %s".format(e.type, e.hex)) }
                     }
                     if (eosProps.isNotEmpty() && remoteStatus == ctx.t(R.string.remote_waiting)) remoteStatus = ""
                     delay(400)
@@ -411,9 +413,27 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun setProp(code: Int, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             lastSet = code to value
-            try { lock.withLock { eos?.set(code, value) }; log("SET 0x%X <- 0x%X : OK".format(code, value)) }
+            try {
+                lock.withLock { eos?.set(code, value) }
+                log("SET 0x%X <- 0x%X : OK".format(code, value))
+                if (!awaitValue(code, value)) {
+                    log("no change seen; asking camera to re-report 0x%X".format(code))
+                    lock.withLock { eos?.readBack(code) }
+                    if (!awaitValue(code, value)) {
+                        log("still 0x%X; trying plain SetDevicePropValue".format(eosProps[code] ?: -1))
+                        lock.withLock { eos?.setStandard(code, value) }
+                        log(if (awaitValue(code, value)) "plain set worked" else "plain set: no change either")
+                    }
+                }
+            }
             catch (e: Exception) { log("SET 0x%X <- 0x%X : %s".format(code, value, e.message)); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "") }
         }
+    }
+
+    /** Waits (up to ~1.5 s) for the poll loop to see the camera report [value] for [code]. */
+    private suspend fun awaitValue(code: Int, value: Int): Boolean {
+        repeat(6) { delay(250); if (eosProps[code] == value) return true }
+        return false
     }
 
     fun shoot() {

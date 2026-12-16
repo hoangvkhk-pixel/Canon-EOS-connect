@@ -16,6 +16,8 @@ object Eos {
     const val OP_REMOTE_RELEASE = 0x910F    // older bodies
     const val OP_RELEASE_ON = 0x9128        // newer bodies (1 = half press, 2 = full press)
     const val OP_RELEASE_OFF = 0x9129
+    const val OP_REQUEST_PROP = 0x9127       // ask the camera to re-send one property
+    const val OP_SET_STD = 0x1016            // plain PTP SetDevicePropValue (fallback)
 
     const val P_APERTURE = 0xD101
     const val P_SHUTTER = 0xD102
@@ -100,6 +102,7 @@ object Eos {
         data class Prop(val code: Int, val value: Int) : Event()
         data class Avail(val code: Int, val values: List<Int>) : Event()
         data class Added(val handle: Int) : Event()
+        data class Other(val type: Int, val hex: String) : Event()
     }
 
     /** GetEvent payload = records of [u32 size][u32 type][payload]; size 8 / type 0 ends the list. */
@@ -123,6 +126,7 @@ object Eos {
                     })
                 }
                 EV_OBJECT_ADDED, EV_OBJECT_ADDED_EX -> if (size >= 12) out += Event.Added(b.getInt(p))
+                else -> out += Event.Other(type, (0 until minOf(size - 8, 24)).joinToString("") { "%02X".format(data[p + it]) })
             }
             pos += size
         }
@@ -151,6 +155,14 @@ class CanonRemote(private val c: PtpConnection, private val ops: Set<Int>) {
     }
 
     /** [holdMs] keeps the shutter pressed that long, so continuous drive modes fire a burst. */
+    /** Asks the camera to report a property's current value again (comes back as an event). */
+    fun readBack(prop: Int) { c.transact(Eos.OP_REQUEST_PROP, intArrayOf(prop)) }
+
+    /** Fallback when the Canon-specific set is acknowledged but nothing changes. */
+    fun setStandard(prop: Int, value: Int) {
+        c.transact(Eos.OP_SET_STD, intArrayOf(prop), dataOut = Ptp.buf(4).apply { putInt(value) }.array())
+    }
+
     fun shoot(holdMs: Long = 0) {
         if (Eos.OP_RELEASE_ON in ops) {
             runCatching { c.transact(Eos.OP_RELEASE_ON, intArrayOf(1)) }   // half press / AF; may fail on manual focus
