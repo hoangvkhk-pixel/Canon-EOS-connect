@@ -35,3 +35,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 - **3.12** — `dist/CameraConnect-3.12-debug.apk`: chọn chế độ chụp P/Tv/Av/M/Bulb/C1 từ app (qua thuộc tính 0xD138 trên EOS-1D X); bỏ mục "Vùng AF (thử nghiệm)" vì nhận nhầm.
 - **3.13** — `dist/CameraConnect-3.13-debug.apk`: nhật ký chẩn đoán so cả khối dữ liệu dài của thuộc tính và ghi khi danh sách lựa chọn đổi (để dò vùng AF).
 - **4.0** — `dist/CameraConnect-4.0-debug.apk`: xem trực tiếp (Live View) trong màn hình điều khiển và lấy nét tay từng bước (gần/xa, 3 mức mỗi hướng) cho Canon EOS; nhật ký ghi thêm nội dung khối dữ liệu khi chất lượng ảnh đổi. Chưa kiểm tra trên máy thật.
+- **4.1** — `dist/CameraConnect-4.1-debug.apk`: giới hạn bộ nhớ đệm trong RAM (300 ảnh thu nhỏ, 4 ảnh xem to) và trên đĩa (200 MB); dọn dữ liệu USB sót sau lỗi đọc/ghi và tự thử lại các lệnh chỉ đọc; xem trực tiếp giảm tốc độ khung hình.

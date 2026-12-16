@@ -33,9 +33,33 @@ class PtpConnection(private val manager: UsbManager, private val device: UsbDevi
     /** Drop the link without a PTP close; used to cancel a transfer in flight. */
     fun abort() { conn?.releaseInterface(iface); conn?.close(); conn = null }
 
+    /** Set when a transfer died midway: leftover bytes may still be in the pipe and must be drained before the next command. */
+    @Volatile private var dirty = false
+    var logger: ((String) -> Unit)? = null
+    private val retryable = setOf(Ptp.OP_GET_DEVICE_INFO, Ptp.OP_GET_STORAGE_IDS, Ptp.OP_GET_OBJECT_HANDLES, Ptp.OP_GET_OBJECT_INFO,
+        Ptp.OP_GET_THUMB, 0x9116, 0x9153, 0x9127)
+
+    private fun resync() {
+        val c = conn ?: return
+        var spins = 0
+        while (spins++ < 200 && c.bulkTransfer(epIn, readBuf, readBuf.size, 150) > 0) { /* discard stale data */ }
+        dirty = false
+    }
+
     /** Runs one PTP transaction. Data-in payload goes to [sink] if given, else is returned. */
-    fun transact(op: Int, params: IntArray = IntArray(0), sink: OutputStream? = null, dataOut: ByteArray? = null): ByteArray {
+    fun transact(op: Int, params: IntArray = IntArray(0), sink: OutputStream? = null, dataOut: ByteArray? = null): ByteArray =
+        try { transactOnce(op, params, sink, dataOut) }
+        catch (e: IOException) {
+            if (e !is PtpException) dirty = true
+            if (e !is PtpException && sink == null && op in retryable) {   // read-only command: safe to ask again once
+                logger?.invoke("USB error on 0x%X (%s), retrying".format(op, e.message))
+                transactOnce(op, params, sink, dataOut)
+            } else throw e
+        }
+
+    private fun transactOnce(op: Int, params: IntArray, sink: OutputStream?, dataOut: ByteArray?): ByteArray {
         val c = conn ?: throw IOException("Not connected")
+        if (dirty) resync()
         val tx = if (op == Ptp.OP_OPEN_SESSION) 0 else ++txId
         val cmd = Ptp.container(Ptp.CONTAINER_COMMAND, op, tx, params)
         if (c.bulkTransfer(epOut, cmd, cmd.size, 5000) < 0) throw IOException("USB write failed")

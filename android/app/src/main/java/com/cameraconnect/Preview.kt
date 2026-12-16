@@ -23,19 +23,19 @@ object Preview {
         return if (o.outWidth > 0) o.outWidth.toLong() * o.outHeight else 0
     }
 
-    private fun sampled(b: ByteArray, off: Int): Bitmap? {
+    private fun sampled(b: ByteArray, off: Int, max: Int = MAX): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, off, b.size - off, o)
         if (o.outWidth <= 0) return null
         var s = 1
-        while (maxOf(o.outWidth, o.outHeight) / s > MAX) s *= 2
+        while (maxOf(o.outWidth, o.outHeight) / s > max) s *= 2
         return BitmapFactory.decodeByteArray(b, off, b.size - off, BitmapFactory.Options().apply { inSampleSize = s })
     }
 
     /** Largest JPEG found anywhere in [b] (RAW previews, live-view frames with a header in front). */
-    fun largestJpeg(b: ByteArray): Bitmap? = bestEmbedded(b)
+    fun largestJpeg(b: ByteArray, max: Int = MAX): Bitmap? = bestEmbedded(b, max)
 
-    private fun bestEmbedded(b: ByteArray): Bitmap? {
+    private fun bestEmbedded(b: ByteArray, max: Int = MAX): Bitmap? {
         var best = -1; var area = 0L; var i = 0
         while (i < b.size - 3) {
             if (b[i] == 0xFF.toByte() && b[i + 1] == 0xD8.toByte() && b[i + 2] == 0xFF.toByte()) {
@@ -44,6 +44,6 @@ object Preview {
             }
             i++
         }
-        return if (best < 0) null else sampled(b, best)
+        return if (best < 0) null else sampled(b, best, max)
     }
 }

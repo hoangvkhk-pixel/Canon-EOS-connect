@@ -119,7 +119,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         wantedPreview = o.handle
         if (previews.containsKey(o.handle) || o.handle in previewFailed) return
         viewModelScope.launch(Dispatchers.IO) {
-            cache?.readPreview(o)?.let { previews[o.handle] = it; return@launch }
+            cache?.readPreview(o)?.let { putPreview(o.handle, it); return@launch }
             if (o.ext in VIDEO_EXT || o.size > (60L shl 20)) { previewFailed.add(o.handle); return@launch }
             lock.withLock {
                 if (wantedPreview != o.handle || viewerHandle == null) return@withLock
@@ -128,7 +128,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     val buf = java.io.ByteArrayOutputStream(o.size.toInt().coerceIn(65536, 60 shl 20))
                     conn!!.download(o.handle, buf)
                     val bmp = Preview.decode(buf.toByteArray(), o.ext)
-                    if (bmp != null) { previews[o.handle] = bmp; runCatching { cache?.writePreview(o, bmp) } } else previewFailed.add(o.handle)
+                    if (bmp != null) { putPreview(o.handle, bmp); runCatching { cache?.writePreview(o, bmp) } } else previewFailed.add(o.handle)
                 } catch (e: Exception) { previewFailed.add(o.handle) } finally { previewLoading = false }
             }
         }
@@ -152,12 +152,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 while (isActive) {
                     try {
                         val d = lock.withLock { r.liveFrame() }
-                        val bmp = Preview.largestJpeg(d)
+                        val bmp = Preview.largestJpeg(d, 1280)
                         if (bmp != null) { liveFrame = bmp; fails = 0; if (++frames == 1) log("live view: first frame %dx%d".format(bmp.width, bmp.height)) }
                         else if (++fails > 80) throw java.io.IOException("no live view image")
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { if (++fails > 60) throw e; delay(150) }   // the first frames may fail while the mirror flips up
-                    delay(25)
+                    delay(60)   // ~15 fps at most: asking faster overloads a USB 2.0 body
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { log("live view stopped: ${e.message}"); remoteStatus = ctx.t(R.string.remote_error, e.message ?: "live view") }
@@ -254,6 +254,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     conn?.runCatching { abort() }
                     val c = PtpConnection(usb, dev).also { it.open() }
                     conn = c
+                    c.logger = { log(it) }
                     val info = c.deviceInfo()
                     deviceOps = info.ops
                     canRemote = Brand.of(dev) == Brand.CANON && Eos.supported(info.ops)
@@ -290,24 +291,40 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() {
         job?.cancel(); closeRemote(); canRemote = false
         runCatching { conn?.abort() }; conn = null; device = null
-        objects = emptyList(); thumbs.clear(); selected.clear(); cache = null
+        objects = emptyList(); thumbs.clear(); synchronized(thumbOrder) { thumbOrder.clear() }; previews.clear(); synchronized(previewOrder) { previewOrder.clear() }; selected.clear(); cache = null
         status = ctx.t(R.string.status_disconnected)
     }
 
     fun loadThumb(o: Ptp.ObjectInfo) {
         if (thumbs.containsKey(o.handle) || o.thumbSize == 0L) return
         viewModelScope.launch(Dispatchers.IO) {
-            cache?.readThumb(o)?.let { thumbs[o.handle] = it; return@launch } // no USB needed
+            cache?.readThumb(o)?.let { putThumb(o.handle, it); return@launch } // no USB needed
             lock.withLock {
                 if (thumbs.containsKey(o.handle)) return@withLock
                 val bytes = runCatching { conn?.thumbnail(o.handle) }.getOrNull() ?: return@withLock
                 runCatching { cache?.writeThumb(o, bytes) }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { thumbs[o.handle] = it }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { putThumb(o.handle, it) }
             }
         }
     }
 
     // ---- selection ----
+    // Bounded in-memory caches: thousands of thumbnails and full-size previews would exhaust the app heap.
+    private val thumbOrder = ArrayDeque<Int>()
+    private val previewOrder = ArrayDeque<Int>()
+    private fun putThumb(h: Int, b: Bitmap) {
+        synchronized(thumbOrder) {
+            if (thumbs.put(h, b) == null) thumbOrder.addLast(h)
+            while (thumbOrder.size > 300) thumbs.remove(thumbOrder.removeFirst())
+        }
+    }
+    private fun putPreview(h: Int, b: Bitmap) {
+        synchronized(previewOrder) {
+            if (previews.put(h, b) == null) previewOrder.addLast(h)
+            while (previewOrder.size > 4) previews.remove(previewOrder.removeFirst())
+        }
+    }
+
     fun toggle(h: Int) { if (!selected.remove(h)) selected.add(h); anchor = h }
     /** Long-press: select everything between the last tapped item and this one. */
     fun selectRange(h: Int) {

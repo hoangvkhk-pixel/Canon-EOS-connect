@@ -49,6 +49,10 @@ class CameraCache(ctx: Context, key: String) {
     fun readPreview(o: Ptp.ObjectInfo): Bitmap? = File(previewDir, o.uid + ".jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
     fun writePreview(o: Ptp.ObjectInfo, b: Bitmap) {
         File(previewDir, o.uid + ".jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        // keep the on-disk preview cache bounded (oldest first)
+        val files = previewDir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total > (200L shl 20)) for (f in files.sortedBy { it.lastModified() }) { if (total <= (150L shl 20)) break; total -= f.length(); f.delete() }
     }
     fun writeThumb(o: Ptp.ObjectInfo, jpeg: ByteArray) { File(thumbDir, o.uid + ".jpg").writeBytes(jpeg) }
 }
