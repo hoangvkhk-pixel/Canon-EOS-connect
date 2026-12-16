@@ -34,6 +34,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cameraconnect.canon.Eos
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import com.cameraconnect.ptp.Ptp
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
@@ -66,6 +75,7 @@ private fun Screen(vm: CameraViewModel) {
     var showGeo by remember { mutableStateOf(false) }
     if (showGeo) GeoDialog(vm) { showGeo = false }
     if (vm.remoteOpen) RemoteDialog(vm)
+    if (vm.viewerHandle != null) ViewerDialog(vm, shown)
     Scaffold(
         topBar = {
             Column {
@@ -112,12 +122,13 @@ private fun Screen(vm: CameraViewModel) {
                 LaunchedEffect(o.handle) { vm.loadThumb(o) }
                 val sel = o.handle in vm.selected
                 Box(Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .combinedClickable(onClick = { vm.toggle(o.handle) }, onLongClick = { vm.selectRange(o.handle) })) {
+                    .combinedClickable(onClick = { if (vm.selected.isNotEmpty()) vm.toggle(o.handle) else vm.openViewer(o.handle) },
+                        onLongClick = { vm.selectRange(o.handle) })) {
                     vm.thumbs[o.handle]?.let {
                         Image(it.asImageBitmap(), o.filename, Modifier.fillMaxSize().alpha(if (sel) 0.5f else 1f), contentScale = ContentScale.Crop)
                     } ?: Text(o.filename, Modifier.align(Alignment.Center), style = MaterialTheme.typography.labelSmall)
-                    if (sel) Checkbox(true, null, Modifier.align(Alignment.TopEnd))
-                    else if (o.uid in vm.downloaded) Text(stringResource(R.string.badge_downloaded), Modifier.align(Alignment.TopEnd).background(Color(0xCC36618E)).padding(horizontal = 4.dp),
+                    Checkbox(sel, { vm.toggle(o.handle) }, Modifier.align(Alignment.TopEnd))
+                    if (o.uid in vm.downloaded) Text(stringResource(R.string.badge_downloaded), Modifier.align(Alignment.TopStart).background(Color(0xCC36618E)).padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.labelSmall, color = Color.White)
                     Text("${o.ext.uppercase()} · ${mb(o.size)}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.labelSmall, color = Color.White)
@@ -189,13 +200,18 @@ private fun RemoteDialog(vm: CameraViewModel) {
                     TextButton(vm::closeRemote) { Text(stringResource(R.string.remote_close)) }
                 }
                 vm.eosProps[Eos.P_AEMODE]?.let {
-                    Row { Text(stringResource(R.string.remote_mode), Modifier.weight(1f)); Text(Eos.label(Eos.P_AEMODE, it), style = MaterialTheme.typography.titleMedium) }
+                    if ((vm.eosAvail[Eos.P_AEMODE]?.size ?: 0) > 1) PropRow(stringResource(R.string.remote_mode), Eos.P_AEMODE, vm)
+                    else {
+                        Row { Text(stringResource(R.string.remote_mode), Modifier.weight(1f)); Text(Eos.label(Eos.P_AEMODE, it), style = MaterialTheme.typography.titleMedium) }
+                        Text(stringResource(R.string.remote_mode_hint), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 PropRow(stringResource(R.string.remote_iso), Eos.P_ISO, vm)
                 PropRow(stringResource(R.string.remote_aperture), Eos.P_APERTURE, vm)
                 PropRow(stringResource(R.string.remote_shutter), Eos.P_SHUTTER, vm)
                 PropRow(stringResource(R.string.remote_ev), Eos.P_EXPCOMP, vm)
                 PropRow(stringResource(R.string.remote_wb), Eos.P_WB, vm)
+                ColorTempRow(vm)
                 PropRow(stringResource(R.string.remote_style), Eos.P_STYLE, vm, Eos.STYLES.keys.toList())
                 Spacer(Modifier.height(8.dp))
                 Button(vm::shoot, Modifier.fillMaxWidth().height(64.dp), enabled = !vm.shooting && vm.eosProps.isNotEmpty()) {
@@ -212,13 +228,80 @@ private fun RemoteDialog(vm: CameraViewModel) {
 private fun PropRow(title: String, prop: Int, vm: CameraViewModel, fallback: List<Int> = emptyList()) {
     var open by remember { mutableStateOf(false) }
     val cur = vm.eosProps[prop]
-    val options = vm.eosAvail[prop] ?: fallback
+    val options = Eos.sorted(prop, vm.eosAvail[prop] ?: fallback)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
         Box {
             OutlinedButton({ open = true }, enabled = cur != null && options.isNotEmpty()) { Text(cur?.let { Eos.label(prop, it) } ?: "—") }
             DropdownMenu(open, { open = false }) {
                 options.forEach { v -> DropdownMenuItem(text = { Text(Eos.label(prop, v)) }, onClick = { vm.setProp(prop, v); open = false }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorTempRow(vm: CameraViewModel) {
+    val isK = vm.eosProps[Eos.P_WB] == 9
+    val k = vm.eosProps[Eos.P_COLORTEMP] ?: 5200
+    val avail = vm.eosAvail[Eos.P_COLORTEMP]
+    val lo = (avail?.minOrNull() ?: 2500).coerceIn(1500, 5000)
+    val hi = (avail?.maxOrNull() ?: 10000).coerceIn(lo + 100, 15000)
+    var v by remember(k) { mutableFloatStateOf(k.toFloat().coerceIn(lo.toFloat(), hi.toFloat())) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.remote_ct), Modifier.weight(1f))
+        Text("${(v / 100).roundToInt() * 100} K", style = MaterialTheme.typography.titleMedium)
+    }
+    Slider(v, { v = it }, enabled = isK, valueRange = lo.toFloat()..hi.toFloat(), steps = ((hi - lo) / 100 - 1).coerceAtLeast(0),
+        onValueChangeFinished = { vm.setProp(Eos.P_COLORTEMP, (v / 100).roundToInt() * 100) })
+    if (!isK) Text(stringResource(R.string.remote_ct_hint), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun ViewerDialog(vm: CameraViewModel, list: List<Ptp.ObjectInfo>) {
+    if (list.isEmpty()) return
+    val start = list.indexOfFirst { it.handle == vm.viewerHandle }.coerceAtLeast(0)
+    val pager = rememberPagerState(start) { list.size }
+    var zoomed by remember { mutableStateOf(false) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(pager.settledPage) { zoomed = false; pan = Offset.Zero; list.getOrNull(pager.settledPage)?.let(vm::loadPreview) }
+    Dialog(vm::closeViewer, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            Box(Modifier.fillMaxSize()) {
+                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, key = { list[it].handle }) { page ->
+                    val o = list[page]
+                    val bmp = vm.previews[o.handle] ?: vm.thumbs[o.handle]
+                    val here = page == pager.currentPage
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoomed = !zoomed; pan = Offset.Zero }) }) {
+                        if (bmp != null) Image(bmp.asImageBitmap(), o.filename,
+                            Modifier.fillMaxSize()
+                                .graphicsLayer { if (here && zoomed) { scaleX = 2.5f; scaleY = 2.5f; translationX = pan.x; translationY = pan.y } }
+                                .then(if (here && zoomed) Modifier.pointerInput(Unit) { detectDragGestures { c, d -> c.consume(); pan += d } } else Modifier),
+                            contentScale = ContentScale.Fit)
+                        else Text(o.filename, Modifier.align(Alignment.Center), color = Color.White)
+                        val state = when {
+                            vm.previews.containsKey(o.handle) -> null
+                            o.handle in vm.previewFailed -> stringResource(if (o.ext in setOf("mov", "mp4", "mxf", "avi", "mts", "m2ts", "mpg")) R.string.viewer_video else R.string.viewer_failed)
+                            else -> stringResource(R.string.viewer_loading)
+                        }
+                        if (state != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).background(Color(0x99000000)).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (o.handle !in vm.previewFailed) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                            Text(state, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                val cur = list[pager.currentPage.coerceIn(0, list.lastIndex)]
+                val sel = cur.handle in vm.selected
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(vm::closeViewer) { Text(stringResource(R.string.remote_close), color = Color.White) }
+                    Column(Modifier.weight(1f)) {
+                        Text(cur.filename, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        Text("${pager.currentPage + 1}/${list.size} · ${cur.ext.uppercase()} · ${mb(cur.size)}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                    FilledTonalButton({ vm.toggle(cur.handle) }) { Text(stringResource(if (sel) R.string.viewer_selected else R.string.viewer_select)) }
+                }
             }
         }
     }

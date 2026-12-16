@@ -66,4 +66,12 @@
     <string name="remote_waiting">Ожидание настроек камеры…</string>
     <string name="remote_error">Ошибка управления: %1$s</string>
     <string name="remote_shot_ok">Снимок сделан. Обновление списка…</string>
+    <string name="viewer_loading">Загрузка полного снимка…</string>
+    <string name="viewer_failed">Не удалось загрузить увеличенный снимок, показана миниатюра</string>
+    <string name="viewer_video">Видео: показана только миниатюра</string>
+    <string name="viewer_select">Выбрать</string>
+    <string name="viewer_selected">Выбрано ✓</string>
+    <string name="remote_ct">Цветовая температура</string>
+    <string name="remote_ct_hint">Выберите «Color temp.» в балансе белого, чтобы задать Кельвины</string>
+    <string name="remote_mode_hint">Режим выбирается диском на корпусе камеры</string>
 </resources>

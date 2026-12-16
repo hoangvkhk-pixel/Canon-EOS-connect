@@ -66,4 +66,12 @@
     <string name="remote_waiting">カメラの設定を待っています…</string>
     <string name="remote_error">リモートエラー：%1$s</string>
     <string name="remote_shot_ok">撮影しました。リストを更新中…</string>
+    <string name="viewer_loading">原寸画像を読み込み中…</string>
+    <string name="viewer_failed">拡大プレビューを読み込めませんでした。サムネイルを表示します</string>
+    <string name="viewer_video">動画：サムネイルのみ表示</string>
+    <string name="viewer_select">選択</string>
+    <string name="viewer_selected">選択済み ✓</string>
+    <string name="remote_ct">色温度</string>
+    <string name="remote_ct_hint">ケルビンを設定するには、ホワイトバランスで「Color temp.」を選択してください</string>
+    <string name="remote_mode_hint">モードはカメラ本体のダイヤルで切り替えます</string>
 </resources>

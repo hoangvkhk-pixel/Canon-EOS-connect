@@ -15,6 +15,7 @@ import java.io.File
 class CameraCache(ctx: Context, key: String) {
     private val dir = File(ctx.filesDir, "cache/" + key.replace(Regex("[^A-Za-z0-9_.-]"), "_")).apply { mkdirs() }
     private val thumbDir = File(dir, "thumbs").apply { mkdirs() }
+    private val previewDir = File(dir, "previews").apply { mkdirs() }
     private val indexFile = File(dir, "index.json")
     private val doneFile = File(dir, "downloaded.txt")
 
@@ -34,6 +35,7 @@ class CameraCache(ctx: Context, key: String) {
         // drop thumbnails of files no longer on the camera
         val keep = list.map { it.uid + ".jpg" }.toHashSet()
         thumbDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+        previewDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
     }
 
     fun loadDownloaded(): Set<String> = runCatching { doneFile.readLines().filter { it.isNotBlank() }.toSet() }.getOrDefault(emptySet())
@@ -41,5 +43,9 @@ class CameraCache(ctx: Context, key: String) {
 
     fun readThumb(o: Ptp.ObjectInfo): Bitmap? = File(thumbDir, o.uid + ".jpg").takeIf { it.exists() }
         ?.let { BitmapFactory.decodeFile(it.path) }
+    fun readPreview(o: Ptp.ObjectInfo): Bitmap? = File(previewDir, o.uid + ".jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+    fun writePreview(o: Ptp.ObjectInfo, b: Bitmap) {
+        File(previewDir, o.uid + ".jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    }
     fun writeThumb(o: Ptp.ObjectInfo, jpeg: ByteArray) { File(thumbDir, o.uid + ".jpg").writeBytes(jpeg) }
 }

@@ -67,4 +67,12 @@
     <string name="remote_waiting">Waiting for the camera\'s settings…</string>
     <string name="remote_error">Remote error: %1$s</string>
     <string name="remote_shot_ok">Shot taken. Refreshing the list…</string>
+    <string name="viewer_loading">Loading full-size photo…</string>
+    <string name="viewer_failed">Couldn\'t load a larger preview; showing the thumbnail</string>
+    <string name="viewer_video">Video: showing the thumbnail only</string>
+    <string name="viewer_select">Select</string>
+    <string name="viewer_selected">Selected ✓</string>
+    <string name="remote_ct">Color temperature</string>
+    <string name="remote_ct_hint">Choose “Color temp.” in White balance to set Kelvin</string>
+    <string name="remote_mode_hint">Mode is set by the dial on the camera body</string>
 </resources>

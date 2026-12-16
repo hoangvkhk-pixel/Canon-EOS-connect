@@ -21,3 +21,4 @@ Chuyển ảnh/video từ máy ảnh **Canon, Nikon, Sony, Fujifilm** (mọi má
 ## Phiên bản
 - **2.0** — `dist/CameraConnect-2.0-debug.apk` (tag `v2.0`): đa hãng, bộ nhớ đệm, gắn vị trí GPX, 7 ngôn ngữ.
 - **3.0** — `dist/CameraConnect-3.0-debug.apk`: thêm **điều khiển từ xa riêng cho Canon EOS** (chụp, ISO, khẩu độ, tốc độ màn trập, bù sáng, cân bằng trắng, chọn Picture Style có sẵn). Chưa có: chỉnh chi tiết Picture Style, nạp file .pf2/.pf3, xem trực tiếp (live view). Chưa kiểm tra trên máy thật.
+- **3.1** — `dist/CameraConnect-3.1-debug.apk`: sửa danh sách EV/ISO/khẩu độ/tốc độ (đọc đúng và sắp xếp từ nhỏ đến lớn), thêm xem ảnh phóng to (chạm ảnh để mở, vuốt qua lại, nhấn đúp để zoom, ô vuông góc phải để chọn), chỉnh cân bằng trắng theo Kelvin, chế độ P/Tv/Av/M chỉ chọn được nếu máy cho phép.

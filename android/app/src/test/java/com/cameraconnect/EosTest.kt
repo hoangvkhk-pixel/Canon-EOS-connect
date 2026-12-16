@@ -21,13 +21,23 @@ class EosTest {
     @Test fun expComp() { assertEquals("+1.0 EV", Eos.label(Eos.P_EXPCOMP, 8)); assertEquals("-0.5 EV", Eos.label(Eos.P_EXPCOMP, 0xFC)) }
 
     @Test fun parsesEvents() {
-        val b = Ptp.buf(16 + 32 + 8)
+        val b = Ptp.buf(16 + 28 + 8)
         b.putInt(16); b.putInt(Eos.EV_PROP_CHANGED); b.putInt(Eos.P_ISO); b.putInt(0x60)
-        b.putInt(32); b.putInt(Eos.EV_AVAIL_CHANGED); b.putInt(Eos.P_ISO); b.putInt(4); b.putInt(3)
+        b.putInt(28); b.putInt(Eos.EV_AVAIL_CHANGED); b.putInt(Eos.P_ISO); b.putInt(4); b.putInt(3)
         b.putShort(0x48); b.putShort(0x50); b.putShort(0x60); b.putShort(0)       // 3 UINT16 values (+pad)
         b.putInt(8); b.putInt(0)
         val ev = Eos.parseEvents(b.array())
         assertEquals(Eos.Event.Prop(Eos.P_ISO, 0x60), ev[0])
         assertEquals(Eos.Event.Avail(Eos.P_ISO, listOf(0x48, 0x50, 0x60)), ev[1]); assertEquals(2, ev.size)
+    }
+
+    @Test fun parsesFourByteAvailEntries() {   // regression: 4-byte entries were read as 2-byte → bogus zeros between values
+        val b = Ptp.buf(8 + 12 + 5 * 4)
+        b.putInt(8 + 12 + 5 * 4); b.putInt(Eos.EV_AVAIL_CHANGED); b.putInt(Eos.P_EXPCOMP); b.putInt(4); b.putInt(5)
+        listOf(0xD8, 0x00, 0xFD, 0x03, 0x28).forEach { b.putInt(it) }
+        val ev = Eos.parseEvents(b.array())[0] as Eos.Event.Avail
+        assertEquals(listOf(0xD8, 0, 0xFD, 3, 0x28), ev.values)
+        assertEquals(listOf(0xD8, 0xFD, 0, 3, 0x28), Eos.sorted(Eos.P_EXPCOMP, ev.values))
+        assertEquals("-5.0 EV", Eos.label(Eos.P_EXPCOMP, 0xD8))
     }
 }

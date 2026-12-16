@@ -56,6 +56,35 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var downloaded by mutableStateOf<Set<String>>(emptySet()); private set
     private var cache: CameraCache? = null
 
+    // ---- full-size viewer ----
+    var viewerHandle by mutableStateOf<Int?>(null); private set
+    val previews = mutableStateMapOf<Int, Bitmap>()
+    val previewFailed = mutableStateListOf<Int>()
+    var previewLoading by mutableStateOf(false); private set
+    private var wantedPreview = -1
+    fun openViewer(h: Int) { viewerHandle = h }
+    fun closeViewer() { viewerHandle = null; wantedPreview = -1 }
+
+    /** Fetches a large preview for the page the user settled on; skipped if they've already swiped away. */
+    fun loadPreview(o: Ptp.ObjectInfo) {
+        wantedPreview = o.handle
+        if (previews.containsKey(o.handle) || o.handle in previewFailed) return
+        viewModelScope.launch(Dispatchers.IO) {
+            cache?.readPreview(o)?.let { previews[o.handle] = it; return@launch }
+            if (o.ext in VIDEO_EXT || o.size > (60L shl 20)) { previewFailed.add(o.handle); return@launch }
+            lock.withLock {
+                if (wantedPreview != o.handle || viewerHandle == null) return@withLock
+                previewLoading = true
+                try {
+                    val buf = java.io.ByteArrayOutputStream(o.size.toInt().coerceIn(65536, 60 shl 20))
+                    conn!!.download(o.handle, buf)
+                    val bmp = Preview.decode(buf.toByteArray(), o.ext)
+                    if (bmp != null) { previews[o.handle] = bmp; runCatching { cache?.writePreview(o, bmp) } } else previewFailed.add(o.handle)
+                } catch (e: Exception) { previewFailed.add(o.handle) } finally { previewLoading = false }
+            }
+        }
+    }
+
     // ---- Canon remote control ----
     var canRemote by mutableStateOf(false); private set
     var remoteOpen by mutableStateOf(false); private set

@@ -23,6 +23,7 @@ object Eos {
     const val P_EXPCOMP = 0xD104
     const val P_AEMODE = 0xD105
     const val P_WB = 0xD109
+    const val P_COLORTEMP = 0xD10A          // Kelvin, used when WB = "Color temp." (9)
     const val P_STYLE = 0xD150              // Picture Style selection (presets only)
 
     const val EV_PROP_CHANGED = 0xC189
@@ -61,8 +62,16 @@ object Eos {
         P_EXPCOMP -> "%+.1f EV".format(v.toByte() / 8.0)
         P_WB -> WB[v] ?: "0x%X".format(v)
         P_STYLE -> STYLES[v] ?: "0x%X".format(v)
+        P_COLORTEMP -> "$v K"
         P_AEMODE -> AE[v] ?: "0x%X".format(v)
         else -> "0x%X".format(v)
+    }
+
+    /** Menu order for a property's choices: smallest to largest as the camera shows them. */
+    fun sorted(prop: Int, values: List<Int>): List<Int> = when (prop) {
+        P_EXPCOMP -> values.distinct().sortedBy { it.toByte().toInt() }   // signed eighths of a stop
+        P_STYLE -> values.distinct()
+        else -> values.distinct().sortedBy { it.toLong() and 0xFFFFFFFFL }
     }
 
     sealed class Event {
@@ -82,7 +91,10 @@ object Eos {
                 EV_PROP_CHANGED -> if (size >= 16) out += Event.Prop(b.getInt(p), b.getInt(p + 4))
                 EV_AVAIL_CHANGED -> if (size >= 20) {
                     val code = b.getInt(p); val dt = b.getInt(p + 4); val n = b.getInt(p + 8)
-                    val w = when (dt) { 1, 2 -> 1; 3, 4 -> 2; else -> 4 }
+                    // Entry width: trust the record's own size first (the datatype code is not a reliable width).
+                    val bytes = size - 8 - 12
+                    val w = if (n > 0 && bytes % n == 0 && bytes / n in 1..4 && bytes / n != 3) bytes / n
+                            else when (dt) { 1, 2 -> 1; 3, 4 -> 2; else -> 4 }
                     if (n in 0..512 && p + 12 + n * w <= pos + size) out += Event.Avail(code, (0 until n).map { i ->
                         val o = p + 12 + i * w
                         when (w) { 1 -> b.get(o).toInt() and 0xFF; 2 -> b.getShort(o).toInt() and 0xFFFF; else -> b.getInt(o) }

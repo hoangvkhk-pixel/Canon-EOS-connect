@@ -66,4 +66,12 @@
     <string name="remote_waiting">Warte auf Kameraeinstellungen…</string>
     <string name="remote_error">Fehler bei der Fernsteuerung: %1$s</string>
     <string name="remote_shot_ok">Foto aufgenommen. Liste wird aktualisiert…</string>
+    <string name="viewer_loading">Lade Foto in voller Größe…</string>
+    <string name="viewer_failed">Große Vorschau nicht ladbar; Miniatur wird angezeigt</string>
+    <string name="viewer_video">Video: nur Miniatur</string>
+    <string name="viewer_select">Auswählen</string>
+    <string name="viewer_selected">Ausgewählt ✓</string>
+    <string name="remote_ct">Farbtemperatur</string>
+    <string name="remote_ct_hint">Im Weißabgleich „Color temp.“ wählen, um Kelvin einzustellen</string>
+    <string name="remote_mode_hint">Der Modus wird am Wählrad der Kamera eingestellt</string>
 </resources>

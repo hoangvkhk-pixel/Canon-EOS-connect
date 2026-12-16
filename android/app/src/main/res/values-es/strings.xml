@@ -66,4 +66,12 @@
     <string name="remote_waiting">Esperando los ajustes de la cámara…</string>
     <string name="remote_error">Error de control remoto: %1$s</string>
     <string name="remote_shot_ok">Foto tomada. Actualizando la lista…</string>
+    <string name="viewer_loading">Cargando la foto a tamaño completo…</string>
+    <string name="viewer_failed">No se pudo cargar una vista ampliada; se muestra la miniatura</string>
+    <string name="viewer_video">Vídeo: solo se muestra la miniatura</string>
+    <string name="viewer_select">Seleccionar</string>
+    <string name="viewer_selected">Seleccionada ✓</string>
+    <string name="remote_ct">Temperatura de color</string>
+    <string name="remote_ct_hint">Elija «Color temp.» en el balance de blancos para ajustar los Kelvin</string>
+    <string name="remote_mode_hint">El modo se cambia con el dial del cuerpo de la cámara</string>
 </resources>

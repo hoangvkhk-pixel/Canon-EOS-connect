@@ -66,4 +66,12 @@
     <string name="remote_waiting">Đang chờ thông số từ máy ảnh…</string>
     <string name="remote_error">Lỗi điều khiển: %1$s</string>
     <string name="remote_shot_ok">Đã chụp. Đang làm mới danh sách…</string>
+    <string name="viewer_loading">Đang tải ảnh gốc…</string>
+    <string name="viewer_failed">Không tải được ảnh lớn, đang hiện ảnh thu nhỏ</string>
+    <string name="viewer_video">Video: chỉ hiện ảnh thu nhỏ</string>
+    <string name="viewer_select">Chọn</string>
+    <string name="viewer_selected">Đã chọn ✓</string>
+    <string name="remote_ct">Nhiệt độ màu</string>
+    <string name="remote_ct_hint">Chọn “Color temp.” ở Cân bằng trắng để chỉnh theo Kelvin</string>
+    <string name="remote_mode_hint">Chế độ chụp đổi bằng nút xoay trên thân máy</string>
 </resources>
