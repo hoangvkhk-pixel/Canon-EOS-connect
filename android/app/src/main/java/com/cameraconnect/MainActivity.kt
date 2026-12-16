@@ -8,6 +8,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,10 +53,13 @@ private fun mb(b: Long) = if (b >= 1L shl 30) "%.1f GB".format(b / 1073741824.0)
 @Composable
 private fun Screen(vm: CameraViewModel) {
     val shown = vm.visible
+    var showGeo by remember { mutableStateOf(false) }
+    if (showGeo) GeoDialog(vm) { showGeo = false }
     Scaffold(
         topBar = {
             Column {
                 TopAppBar(title = { Text("Camera Connect") }, actions = {
+                    TextButton(onClick = { showGeo = true }) { Text(if (vm.geoOn) "Vị trí ✓" else "Vị trí") }
                     TextButton(onClick = vm::scan) { Text("Quét") }
                 })
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,4 +112,38 @@ private fun Screen(vm: CameraViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun GeoDialog(vm: CameraViewModel, onClose: () -> Unit) {
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(vm::addGeoSource) }
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { it.forEach(vm::addGeoSource) }
+    var tz by remember { mutableStateOf((vm.geoTz / 60.0).toString().removeSuffix(".0")) }
+    var shift by remember { mutableStateOf(vm.geoShift.toString()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Gắn vị trí từ GPSLogger") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gắn vị trí khi tải", Modifier.weight(1f))
+                    Switch(vm.geoOn, vm::setGeoOn)
+                }
+                Text(vm.geoInfo, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ pickFolder.launch(null) }) { Text("Thư mục GPX") }
+                    OutlinedButton({ pickFiles.launch(arrayOf("*/*")) }) { Text("File GPX") }
+                }
+                TextButton(vm::clearGeo) { Text("Xóa danh sách GPX") }
+                OutlinedTextField(tz, { tz = it }, label = { Text("Múi giờ đồng hồ máy ảnh (UTC+, vd 7)") }, singleLine = true)
+                OutlinedTextField(shift, { shift = it }, label = { Text("Đồng hồ máy ảnh chậm (giây, âm nếu nhanh)") }, singleLine = true)
+                Text("Ảnh JPG ghi thẳng vào EXIF. RAW lưu file .xmp trong Documents/Camera Connect. Video chưa hỗ trợ.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton({
+                vm.setGeoClock(((tz.toDoubleOrNull() ?: 0.0) * 60).toInt(), shift.toIntOrNull() ?: 0); onClose()
+            }) { Text("Xong") }
+        },
+    )
 }

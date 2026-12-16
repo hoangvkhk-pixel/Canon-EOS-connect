@@ -15,7 +15,10 @@ import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.cameraconnect.geo.GeoTagger
 import com.cameraconnect.ptp.Ptp
+import androidx.exifinterface.media.ExifInterface
+import android.net.Uri
 import com.cameraconnect.ptp.PtpConnection
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +51,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     var onlyNew by mutableStateOf(false)
     var downloaded by mutableStateOf<Set<String>>(emptySet()); private set
     private var cache: CameraCache? = null
+
+    // ---- geotagging from GPSLogger GPX files ----
+    private val geo = GeoTagger(app)
+    var geoOn by mutableStateOf(geo.enabled); private set
+    var geoTz by mutableIntStateOf(geo.tzMinutes); private set
+    var geoShift by mutableIntStateOf(geo.shiftSec); private set
+    var geoInfo by mutableStateOf("Chưa có file GPX"); private set
+    fun setGeoOn(v: Boolean) { geo.enabled = v; geoOn = v }
+    fun setGeoClock(tzMin: Int, shift: Int) { geo.tzMinutes = tzMin; geo.shiftSec = shift; geoTz = tzMin; geoShift = shift; reloadGeo() }
+    fun addGeoSource(uri: Uri) { geo.addSource(uri); reloadGeo() }
+    fun clearGeo() { geo.clearSources(); geoInfo = geo.reload() }
+    fun reloadGeo() { viewModelScope.launch(Dispatchers.IO) { geoInfo = geo.reload() } }
     val thumbs = mutableStateMapOf<Int, Bitmap>()
     val selected = mutableStateListOf<Int>()
     var loading by mutableStateOf(false); private set
@@ -75,6 +90,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val f = IntentFilter(permAction).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED) else ctx.registerReceiver(receiver, f)
+        reloadGeo()
         scan()
     }
 
@@ -173,20 +189,20 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch(Dispatchers.IO) {
             val me = coroutineContext.job
             ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java).putExtra("max", items.size))
-            var ok = 0; var doneBytes = 0L
+            var ok = 0; var tagged = 0; var doneBytes = 0L
             val t0 = SystemClock.elapsedRealtime()
             try {
                 for ((idx, o) in items.withIndex()) {
                     me.ensureActive()
                     try {
                         lock.withLock {
-                            save(o) { n ->
+                            if (save(o) { n ->
                                 me.ensureActive()
                                 doneBytes += n
                                 progress = (doneBytes.toFloat() / total).coerceAtMost(1f)
                                 val mbs = doneBytes / 1048576.0 / ((SystemClock.elapsedRealtime() - t0) / 1000.0).coerceAtLeast(0.5)
                                 status = "Tải ${idx + 1}/${items.size}: ${o.filename} · %.1f MB/s".format(mbs)
-                            }
+                            }) tagged++
                         }
                         ok++; selected.remove(o.handle); downloaded = downloaded + o.uid; cache?.markDownloaded(o.uid)
                     } catch (e: CancellationException) { throw e }
@@ -194,7 +210,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                     ctx.startService(Intent(ctx, DownloadService::class.java)
                         .putExtra("max", items.size).putExtra("cur", idx + 1).putExtra("text", "Đã tải ${idx + 1}/${items.size}"))
                 }
-                status = "Đã lưu $ok/${items.size} tệp vào Pictures/Camera Connect"
+                status = "Đã lưu $ok/${items.size} tệp vào Pictures/Camera Connect" + if (geoOn) " · gắn vị trí $tagged" else ""
             } catch (e: CancellationException) {
                 status = "Đã hủy. Đang kết nối lại camera…"
                 // A half-finished PTP data phase can't be resumed: drop the link and reopen the session.
@@ -212,7 +228,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         catch (e: Exception) { status = "Hãy rút và cắm lại cáp (${e.message})" }
     }
 
-    private fun save(o: Ptp.ObjectInfo, onBytes: (Int) -> Unit) {
+    /** Returns true if a GPS position was attached. */
+    private fun save(o: Ptp.ObjectInfo, onBytes: (Int) -> Unit): Boolean {
         val video = o.ext in VIDEO_EXT
         val mime = when (o.ext) {
             "jpg", "jpeg" -> "image/jpeg"; "heic", "hif" -> "image/heic"
@@ -232,11 +249,26 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                          else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = cr.insert(collection, values) ?: error("MediaStore insert failed")
-        try {
+        return try {
             val out = cr.openOutputStream(uri)!!.buffered(1 shl 20)
             out.use { conn!!.download(o.handle, Counting(it, onBytes)) }
+            val tagged = geoTag(uri, o)
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            tagged
         } catch (e: Exception) { cr.delete(uri, null, null); throw e } // never leave a half file
+    }
+
+    private fun geoTag(uri: Uri, o: Ptp.ObjectInfo): Boolean {
+        if (!geoOn || o.ext in VIDEO_EXT) return false
+        val p = geo.locate(o.captureDate) ?: return false
+        return try {
+            if (o.ext == "jpg" || o.ext == "jpeg") {
+                ctx.contentResolver.openFileDescriptor(uri, "rw")!!.use { fd ->
+                    ExifInterface(fd.fileDescriptor).apply { setGpsInfo(p.toLocation()); saveAttributes() }
+                }
+            } else geo.writeXmpSidecar(o.filename, p)
+            true
+        } catch (e: Exception) { false } // tagging must never fail the download itself
     }
 
     private class Counting(val o: OutputStream, val cb: (Int) -> Unit) : OutputStream() {
